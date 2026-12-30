@@ -1,0 +1,31 @@
+{
+  "bundler": "vite",
+  "projectName": "suji",
+  "mode": "file-router",
+  "typescript": true,
+  "packageManager": "pnpm",
+  "includeExamples": true,
+  "tailwind": true,
+  "projectPreset": "default",
+  "routerOnly": false,
+  "addOnOptions": {
+    "drizzle": {
+      "database": "sqlite"
+    }
+  },
+  "git": true,
+  "install": false,
+  "intent": true,
+  "version": 1,
+  "framework": "react",
+  "chosenAddOns": [
+    "cloudflare",
+    "drizzle",
+    "form",
+    "t3env",
+    "store",
+    "tanstack-query",
+    "storybook",
+    "table"
+  ]
+}
