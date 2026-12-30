@@ -1,0 +1,59 @@
+import { expect, fn } from "storybook/test";
+import preview from "../../.storybook/preview";
+import { PatternPrototype } from "./PatternPrototype";
+const meta = preview.meta({
+  component: PatternPrototype,
+  args: { onSwitch: fn() },
+  parameters: { layout: "fullscreen" },
+});
+export const Diagram = meta.story({
+  args: { variant: "A" },
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "2本目の線" }));
+    await userEvent.selectOptions(canvas.getByLabelText("途中始発"), "桜川");
+    await expect(canvas.getByRole("button", { name: /^2本目 青葉台 / })).toHaveTextContent("—");
+    await expect(canvas.getByRole("button", { name: /^2本目 桜川 / })).toHaveTextContent("07:17");
+    if (import.meta.env.DEV) {
+      await userEvent.click(canvas.getByRole("button", { name: "次の案" }));
+      await expect(args.onSwitch).toHaveBeenCalledWith("B");
+    }
+  },
+});
+export const Timetable = meta.story({
+  args: { variant: "B" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^4本目 中央公園 / }));
+    await userEvent.click(canvas.getByText("ここで打ち切り"));
+    await expect(canvas.getByRole("button", { name: /^4本目 中央公園 / })).toHaveTextContent(
+      "07:41終",
+    );
+    await userEvent.click(canvas.getByText("パターンに戻す"));
+    await expect(canvas.getByRole("button", { name: /^4本目 中央公園 / })).toHaveTextContent(
+      "07:43",
+    );
+  },
+});
+export const TrainList = meta.story({
+  args: { variant: "C" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /5本目.*07:40.*青葉台.*港みらい/ }));
+    await userEvent.selectOptions(canvas.getByLabelText("途中打ち切り"), "浜町");
+    await expect(canvas.getByRole("button", { name: /5本目.*浜町.*途中打ち切り/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  },
+});
+export const InvalidChange = meta.story({
+  args: { variant: "A" },
+  play: async ({ canvas, userEvent }) => {
+    const count = canvas.getByLabelText("本数");
+    await userEvent.clear(count);
+    await userEvent.type(count, "2{Enter}");
+    await expect(canvas.getByRole("alert")).toHaveTextContent("無効な変更");
+    await userEvent.clear(canvas.getByLabelText("本数"));
+    await userEvent.type(canvas.getByLabelText("本数"), "8{Enter}");
+    await expect(canvas.queryByRole("alert")).toBeNull();
+    await expect(canvas.getByRole("button", { name: /^3本目 水城 / })).toHaveTextContent("終");
+  },
+});

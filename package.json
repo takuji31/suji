@@ -6,6 +6,11 @@
     "#/*": "./src/*"
   },
   "scripts": {
+    "check": "vp check",
+    "format": "vp fmt",
+    "test": "vp test",
+    "test:stories": "storybook tools test run",
+    "prototype": "vp dev --port 3218",
     "dev": "vp dev --port 3000",
     "generate-routes": "vp build",
     "build": "vp build",
