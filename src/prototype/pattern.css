@@ -253,3 +253,26 @@ body:has(.suji) {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.suji .duration-error {
+  display: block;
+  color: #982b08;
+  white-space: normal;
+}
+.suji .base input[type="text"] {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.suji .base span:has(> .duration-error) {
+  position: relative;
+}
+.suji .base div:has(.duration-error) > span {
+  align-self: start;
+  padding-bottom: 46px;
+}
+.suji .duration-error {
+  position: absolute;
+  left: -95px;
+  top: 40px;
+  width: 245px;
+}

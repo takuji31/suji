@@ -1,12 +1,12 @@
-// /prototype/pattern?variant=A|B|C で、どこから1本を選ぶと区間を変えやすいかを比べる。
+// /prototype/pattern?variant=A|B|C|D で、どこから1本を選ぶと区間を変えやすいかを比べる。
 import { useEffect, useState } from "react";
 import { Button } from "../stories/Button";
 import "./pattern.css";
 
 const stations = ["青葉台", "桜川", "中央公園", "水城", "浜町", "港みらい"];
-const variants = ["A", "B", "C"] as const;
+const variants = ["A", "B", "C", "D"] as const;
 type Variant = (typeof variants)[number];
-const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧" };
+const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧", D: "図＋セル操作" };
 type Change = { from?: number; to?: number };
 const clock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
@@ -25,9 +25,11 @@ export function PatternPrototype({
   const [changes, setChanges] = useState<Record<number, Change>>({ 3: { to: 3 } });
   const [selected, select] = useState(3);
   const [station, pick] = useState(3);
+  const sidePanel = variant === "A" || variant === "D";
+  const cellEditing = variant === "B" || variant === "D";
   const active = Math.min(selected, count);
   function cycle(step: number) {
-    onSwitch(variants[(variants.indexOf(variant) + step + 3) % 3]);
+    onSwitch(variants[(variants.indexOf(variant) + step + variants.length) % variants.length]);
   }
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -157,21 +159,29 @@ export function PatternPrototype({
           本数{numberField("本数", count, 1, 40, (n) => setPattern({ ...pattern, count: n }))}
         </label>
       </div>
-      <details open={variant === "A"}>
+      <details open={sidePanel}>
         <summary>基準運転時分　普通・下り</summary>
         <div className="base">
           <b>駅</b>
           <b>前駅から</b>
-          <b>停車</b>
+          <b>停車（分）</b>
           {stations.map((name, i) => (
             <div key={name}>
               <span>{name}</span>
               <span>
-                {i > 0
-                  ? numberField(name + "までの分", runs[i], 1, 60, (v) =>
-                      setRuns(runs.map((m, j) => (i === j ? v : m))),
-                    )
-                  : "—"}
+                {i === 0 ? (
+                  "—"
+                ) : variant === "D" ? (
+                  <RunTime
+                    station={name}
+                    minutes={runs[i]}
+                    onCommit={(v) => setRuns(runs.map((m, j) => (i === j ? v : m)))}
+                  />
+                ) : (
+                  numberField(name + "までの分", runs[i], 1, 60, (v) =>
+                    setRuns(runs.map((m, j) => (i === j ? v : m))),
+                  )
+                )}
               </span>
               <span>
                 {i > 0 && i < 5
@@ -183,7 +193,16 @@ export function PatternPrototype({
             </div>
           ))}
         </div>
-        単位は分。数値は Enter または欄を離れると反映。
+        {variant === "D" ? (
+          <>
+            前駅からの所要時間（時間:分）
+            <br />5 → 0:05　135 → 1:35
+            <br />
+          </>
+        ) : (
+          "単位は分。"
+        )}
+        Enter または欄を離れると反映。
       </details>
     </section>
   );
@@ -201,7 +220,27 @@ export function PatternPrototype({
       パターンに戻す
     </button>
   );
-  const editor = (
+  const editor = cellEditing ? (
+    <section className="edit">
+      {info}
+      <div className="fields">
+        <b>{stations[station]}</b>
+        <button
+          disabled={station < from || station >= train.b}
+          onClick={() => setRange(station, train.b)}
+        >
+          ここから始発
+        </button>
+        <button
+          disabled={station > to || station <= train.a}
+          onClick={() => setRange(train.a, station)}
+        >
+          ここで打ち切り
+        </button>
+        {undo}
+      </div>
+    </section>
+  ) : (
     <section className="edit">
       {info}
       <div className="fields">
@@ -224,8 +263,7 @@ export function PatternPrototype({
   const table = (
     <section>
       <h2>
-        時刻表{" "}
-        <small>{variant === "B" ? "駅の時刻を選んで区間を変更　·　" : ""}終着駅のみ着時刻</small>
+        時刻表 <small>{cellEditing ? "駅の時刻を選んで区間を変更　·　" : ""}終着駅のみ着時刻</small>
       </h2>
       <div className="scroll">
         <table>
@@ -250,7 +288,7 @@ export function PatternPrototype({
                     <button
                       disabled={i < from || i > to}
 
-                      data-focus={variant === "B" && station === i && active === t.n}
+                      data-focus={cellEditing && station === i && active === t.n}
                       onClick={() => choose(t.n, i)}
                     >
                       <span className="cell-name">
@@ -271,11 +309,12 @@ export function PatternPrototype({
     </section>
   );
   const end = start + (count - 1) * interval + offsets[to] - offsets[from];
-  const tick = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480].find((v) => v * 12 >= end - start) ?? 600;
+  const tick =
+    [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440].find((v) => v * 12 >= end - start) ?? 2880;
   const origin = Math.floor(start / tick) * tick;
   const steps = Math.ceil((end - origin) / tick);
   const [availableWidth, setAvailableWidth] = useState(700);
-  const width = Math.max(availableWidth, 700, count * 72 + 130);
+  const width = Math.max(availableWidth, 700, count * 72 + 130, steps * 52 + 140);
   const x = (m: number) => 100 + ((m - origin) * (width - 140)) / (steps * tick);
   const y = (i: number) => 38 + i * 34;
   const graph = (
@@ -394,7 +433,7 @@ export function PatternPrototype({
           <button onClick={() => edit(n, {})}>変更を破棄</button>
         </p>
       ))}
-      {variant === "A" ? (
+      {sidePanel ? (
         <div className="split">
           {inputs}
           <div>
@@ -407,25 +446,7 @@ export function PatternPrototype({
         <>
           {inputs}
           {table}
-          <section className="edit">
-            {info}
-            <div className="fields">
-              <b>{stations[station]}</b>
-              <button
-                disabled={station < from || station >= train.b}
-                onClick={() => setRange(station, train.b)}
-              >
-                ここから始発
-              </button>
-              <button
-                disabled={station > to || station <= train.a}
-                onClick={() => setRange(train.a, station)}
-              >
-                ここで打ち切り
-              </button>
-              {undo}
-            </div>
-          </section>
+          {editor}
           {graph}
         </>
       ) : (
@@ -465,5 +486,53 @@ export function PatternPrototype({
         </nav>
       )}
     </main>
+  );
+}
+
+function RunTime({
+  station,
+  minutes,
+  onCommit,
+}: {
+  station: string;
+  minutes: number;
+  onCommit: (value: number) => void;
+}) {
+  const [error, setError] = useState(false);
+  const display = Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
+  return (
+    <>
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={station + "までの所要時間"}
+        defaultValue={display}
+        key={minutes}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={() => setError(false)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Escape") e.currentTarget.value = display;
+          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+        }}
+        onBlur={(e) => {
+          const input = e.currentTarget;
+          const raw = input.value.trim().normalize("NFKC");
+          const digits = raw.replace(/^(\d{1,2}):(\d{2})$/, "$1$2");
+          const hours = Number(digits.slice(0, -2));
+          const mins = Number(digits.slice(-2));
+          const total = hours * 60 + mins;
+          const valid = /^\d{1,4}$/.test(digits) && mins < 60 && total > 0;
+          setError(!valid);
+          input.value = display;
+          if (valid) onCommit(total);
+        }}
+      />
+      {error && (
+        <span role="alert" className="duration-error">
+          0:01〜99:59 で入力してください。元の値に戻しました。
+        </span>
+      )}
+    </>
   );
 }

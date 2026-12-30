@@ -57,3 +57,37 @@ export const InvalidChange = meta.story({
     await expect(canvas.getByRole("button", { name: /^3本目 水城 / })).toHaveTextContent("終");
   },
 });
+export const Combined = meta.story({
+  args: { variant: "D" },
+  play: async ({ canvas, userEvent }) => {
+    const field = () => canvas.getByLabelText("桜川までの所要時間");
+    await userEvent.click(field());
+    await userEvent.keyboard("135{Enter}");
+    await expect(field()).toHaveValue("1:35");
+    await expect(canvas.getByRole("button", { name: /^1本目 桜川 / })).toHaveTextContent("08:36");
+    await userEvent.click(canvas.getByRole("button", { name: /^1本目 桜川 / }));
+    await userEvent.click(canvas.getByText("ここから始発"));
+    await expect(canvas.getByRole("button", { name: /^1本目 青葉台 / })).toHaveTextContent("—");
+    await userEvent.click(canvas.getByRole("button", { name: /^1本目 中央公園 / }));
+    await userEvent.click(canvas.getByText("ここで打ち切り"));
+    await expect(canvas.getByRole("button", { name: /^1本目 中央公園 / })).toHaveTextContent(
+      "08:40終",
+    );
+    await userEvent.click(field());
+    await userEvent.keyboard("5{Tab}");
+    await expect(field()).toHaveValue("0:05");
+    await expect(canvas.getByRole("button", { name: /^1本目 中央公園 / })).toHaveTextContent(
+      "07:10終",
+    );
+  },
+});
+export const InvalidMinutes = meta.story({
+  args: { variant: "D" },
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByLabelText("桜川までの所要時間");
+    await userEvent.click(field);
+    await userEvent.keyboard("160{Enter}");
+    await expect(canvas.getByRole("alert")).toHaveTextContent("元の値に戻しました");
+    await expect(field).toHaveValue("0:06");
+  },
+});

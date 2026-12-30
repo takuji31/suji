@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PatternPrototype } from "../prototype/PatternPrototype";
 
 export const Route = createFileRoute("/prototype/pattern")({
-  validateSearch: ({ variant }): { variant: "A" | "B" | "C" } => ({
-    variant: variant === "B" || variant === "C" ? variant : "A",
+  validateSearch: ({ variant }): { variant: "A" | "B" | "C" | "D" } => ({
+    variant: variant === "A" || variant === "B" || variant === "C" ? variant : "D",
   }),
   head: () => ({ meta: [{ title: "青葉線のダイヤ編集 | suji 試作" }] }),
   component: Editor,
