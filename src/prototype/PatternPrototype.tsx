@@ -403,12 +403,15 @@ export function PatternPrototype({
   );
   const info = (
     <h2>
-      {multi && (
-        <>
-          P{id} {kind}　
-        </>
-      )}
-      {active}本目{" "}
+      <span className="train-name">
+        {multi && (
+          <>
+            <span>P{id}</span>
+            <span>{kind}</span>
+          </>
+        )}
+        <span>{active}本目</span>
+      </span>
       <small>
         {clock(train.time(train.a))} {stations[train.a]} → {stations[train.b]}{" "}
         {clock(train.time(train.b))}

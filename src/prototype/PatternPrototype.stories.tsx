@@ -374,11 +374,22 @@ export const StableColumns = meta.story({
   play: async ({ canvas, userEvent }) => {
     const columns = () =>
       canvas.getAllByRole("columnheader").map((header) => header.textContent?.replace("変更", ""));
+    const widths = () =>
+      canvas.getAllByRole("columnheader").map((header) => header.getBoundingClientRect().width);
     const before = columns();
+    const beforeWidths = widths();
     const cell = canvas.getByRole("button", { name: /^P1 普通 1本目 水城 / });
     await userEvent.pointer({ keys: "[MouseRight]", target: cell });
     await userEvent.click(canvas.getByRole("menuitem", { name: "始発駅にする" }));
     await expect(cell).toHaveTextContent("07:21始");
     await expect(columns()).toEqual(before);
+    await expect(widths()).toEqual(beforeWidths);
+    await expect(canvas.getByText("変更")).toHaveStyle({ fontSize: "12px" });
+    await userEvent.hover(cell);
+    await expect(cell).toHaveStyle({ backgroundColor: "#173245", color: "#ffffff" });
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    await expect(cell).toHaveFocus();
+    await expect(cell).toHaveStyle({ outlineWidth: "2px", outlineColor: "#ffffff" });
   },
 });

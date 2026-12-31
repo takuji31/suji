@@ -72,6 +72,10 @@ body:has(.suji) {
 .suji .edit h2 {
   margin: 0;
 }
+.suji .train-name {
+  display: inline-flex;
+  gap: 8px;
+}
 .suji .fields {
   display: flex;
   align-items: end;
@@ -104,7 +108,7 @@ body:has(.suji) {
   opacity: 0.52;
   cursor: default;
 }
-.suji button:not(.storybook-button):enabled:hover {
+.suji button:not(.storybook-button, [data-focus="true"]):enabled:hover {
   background: #d4eceb;
   color: #005a56;
 }
@@ -371,15 +375,20 @@ body:has(.suji) {
 .suji .combined td button[data-focus="true"] {
   background: #173245;
   color: white;
-  box-shadow: inset 0 0 0 2px #173245;
+}
+.suji .combined td button[data-focus="true"]:focus-visible {
+  outline-color: white;
 }
 .suji .combined button:focus-visible {
   outline: 2px solid #1366ad;
   outline-offset: -3px;
 }
-.suji .combined th button em {
-  font-size: 10px;
-  padding: 1px 2px;
+.suji .combined :is(th, td) button {
+  padding-inline: 0;
+}
+.suji .combined em {
+  margin-left: 2px;
+  padding: 1px 0;
 }
 .suji .combined td button:disabled {
   opacity: 1;
