@@ -361,13 +361,12 @@ export function PatternPrototype({
         </label>
       </div>
       <details key={kind} open={sidePanel}>
-        <summary>基準運転時分　{kind}・下り</summary>
-        <div className="shared">
-          {kind}の{patterns.filter((p) => p.kind === kind).length}パターンに反映
-        </div>
+        <summary title={patterns.filter((p) => p.kind === kind).length + "パターンで使用"}>
+          基準運転時分　{kind}・下り
+        </summary>
         <div className="base">
           <b>駅</b>
-          <b>前駅から</b>
+          <b>{multi ? "前駅から" : "前駅（分）"}</b>
           <b>停車（分）</b>
           {stations.map((name, i) => (
             <div key={name}>
@@ -399,16 +398,6 @@ export function PatternPrototype({
             </div>
           ))}
         </div>
-        {multi ? (
-          <>
-            前駅からの所要時間（時間:分）
-            <br />5 → 0:05　135 → 1:35
-            <br />
-          </>
-        ) : (
-          "単位は分。"
-        )}
-        Enter または欄を離れると反映。
       </details>
     </section>
   );
@@ -493,17 +482,7 @@ export function PatternPrototype({
   );
   const table = (
     <section>
-      <h2>
-        時刻表{" "}
-        <small>
-          {multi
-            ? "セルを選ぶか右クリックで運転区間を変更　｜　"
-            : cellEditing
-              ? "駅の時刻を選んで区間を変更　·　"
-              : ""}
-          終着駅は着時刻、ほかは発時刻
-        </small>
-      </h2>
+      {!individual && <h2>時刻表</h2>}
       <div className="scroll timetable" ref={timetable}>
         <table className={multi ? "combined" : undefined}>
           <thead>
@@ -535,6 +514,12 @@ export function PatternPrototype({
                   <td key={t.key} data-pattern={t.pattern.id === id} data-column={isActive(t)}>
                     <button
                       disabled={i < t.pattern.from || i > t.pattern.to || t.base.pass.includes(i)}
+                      title={
+                        i < t.a || i > t.b || t.base.pass.includes(i)
+                          ? undefined
+                          : (i === t.b ? "着時刻" : "発時刻") +
+                            (multi ? "　右クリックで運転区間を変更" : "")
+                      }
                       aria-haspopup={multi ? "menu" : undefined}
                       onContextMenu={(e) => {
                         if (
@@ -623,21 +608,29 @@ export function PatternPrototype({
       panel.scrollTop = top - panel.clientHeight / 2;
   }, [station, spacing, view, id, active, width, variant, screen]);
 
+  const displayedTrain = hovered ?? (individual ? train : undefined);
   const graph = (
     <section>
       <div className="graph-heading">
-        <h2>
-          ダイヤグラム{" "}
-          <small>
-            <span>
-              {rowLabel}・全{trains.length}本
+        {!individual && <h2>ダイヤグラム</h2>}
+        <div className="graph-status">
+          {displayedTrain ? (
+            <span className="line-key" style={{ color: color(displayedTrain.pattern) }}>
+              {trainInfo(displayedTrain)}
             </span>
-            <span className="line-key" style={{ color: multi ? color(pattern) : "#006960" }}>
-              {preview ? `P${id} ${title(pattern)}（${count}本）` : "選択中の列車"}
-            </span>
-            <span className="key">◆ 個別の変更</span>
-          </small>
-        </h2>
+          ) : (
+            <>
+              <span>
+                {rowLabel}・全{trains.length}本
+              </span>
+              {preview && (
+                <span className="line-key" style={{ color: color(pattern) }}>
+                  P{id} {title(pattern)}（{count}本）
+                </span>
+              )}
+            </>
+          )}
+        </div>
         <label>
           時間軸
           <select
@@ -661,15 +654,6 @@ export function PatternPrototype({
           />
         </label>
       </div>
-      {separate && (
-        <div className="line-info">
-          {hovered
-            ? trainInfo(hovered)
-            : preview
-              ? "列車の線にポインターを合わせると、運転区間と時刻を表示します。"
-              : trainInfo(train)}
-        </div>
-      )}
       <div
         className="scroll diagram"
         ref={diagram}
@@ -876,12 +860,7 @@ export function PatternPrototype({
           </button>
         </div>
       )}
-      {individual && (
-        <div className="screen-tabs">
-          {tabs}
-          {view === "diagram" && <span>列車の個別編集は時刻表から</span>}
-        </div>
-      )}
+      {individual && <div className="screen-tabs">{tabs}</div>}
       {invalid.map((n) => (
         <p role="alert" key={n}>
           無効な変更　{n}本目 {stations[changes[n]?.from ?? from]} →{" "}
@@ -1041,6 +1020,7 @@ function RunTime({
         type="text"
         inputMode="numeric"
         aria-label={station + "までの所要時間"}
+        title="時間:分　5 → 0:05　135 → 1:35"
         defaultValue={display}
         key={minutes}
         onFocus={(e) => e.currentTarget.select()}

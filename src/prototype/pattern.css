@@ -191,9 +191,6 @@ body:has(.suji) {
   padding: 1px 4px;
   border-radius: 4px;
 }
-.suji .key {
-  color: #a34304;
-}
 .suji svg {
   display: block;
   font: 12px system-ui;
@@ -354,10 +351,6 @@ body:has(.suji) {
 .suji .identity {
   margin-bottom: 12px;
 }
-.suji .shared {
-  margin-top: 4px;
-  color: #006960;
-}
 .suji .col-name {
   display: block;
   font-size: 12px;
@@ -406,26 +399,30 @@ body:has(.suji) {
   justify-content: space-between;
   margin-bottom: 12px;
 }
-.suji .graph-heading h2,
-.suji .graph-heading small {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+.suji .graph-heading h2 {
   margin: 0;
 }
-.suji .graph-heading h2 {
+.suji .graph-status {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  min-width: 0;
   min-height: 36px;
-  margin-right: auto;
+  gap: 12px;
+  font-size: 13px;
+  color: #496175;
+  white-space: nowrap;
 }
 .suji .line-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .suji .line-key::before {
   content: "";
+  display: inline-block;
+  vertical-align: middle;
   width: 24px;
+  margin-right: 8px;
   border-top: 4px solid currentColor;
 }
 .suji .graph-heading input[type="range"] {
@@ -557,7 +554,7 @@ body:has(.suji) {
 }
 .suji .views .diagram,
 .suji .views .timetable {
-  max-height: max(360px, calc(100dvh - 360px));
+  max-height: max(360px, calc(100dvh - 316px));
 }
 .suji .views .timetable td button {
   min-height: 40px;
@@ -602,14 +599,6 @@ body:has(.suji) {
   border: 0;
   flex-shrink: 0;
 }
-.suji .screen-tabs span {
-  margin-left: auto;
-  font-size: 13px;
-  color: #496175;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 @media (max-width: 600px) {
   .suji .screen-heading {
     flex-direction: column;
@@ -618,9 +607,6 @@ body:has(.suji) {
   }
   .suji .screen-heading h2 {
     font-size: 18px;
-  }
-  .suji .screen-tabs span {
-    display: none;
   }
 }
 .suji .screen-heading button.screen-action {
@@ -633,22 +619,13 @@ body:has(.suji) {
   max-height: calc(100dvh - 166px);
 }
 .suji .preview-mode .views .diagram {
-  max-height: max(360px, calc(100dvh - 300px));
+  max-height: max(360px, calc(100dvh - 256px));
 }
 .suji .full-diagram .views .diagram {
-  max-height: max(360px, calc(100dvh - 360px));
+  max-height: max(360px, calc(100dvh - 316px));
 }
-.suji .line-info {
-  background: #f1f6f8;
-  color: #244455;
-  border-radius: 5px;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-
 .suji .full-diagram .views .timetable {
-  max-height: max(360px, calc(100dvh - 410px));
+  max-height: max(360px, calc(100dvh - 376px));
 }
 @media (max-width: 920px) {
   .suji .preview-mode .patterns {

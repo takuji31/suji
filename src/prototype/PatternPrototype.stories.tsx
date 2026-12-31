@@ -323,6 +323,9 @@ export const ReadOnlyPreview = meta.story({
   args: { variant: "E" },
   play: async ({ canvas, userEvent }) => {
     const line = canvas.getByRole("img", { name: /P2 急行 朝 1本目/ });
+    await expect(canvas.queryByText(/ポインターを合わせる/)).toBeNull();
+    await userEvent.hover(line);
+    await expect(canvas.getByText(/P2 急行 朝 1本目 青葉台/)).toBeVisible();
     await userEvent.click(line);
     await expect(canvas.getByRole("heading", { name: "パターン編集" })).toBeVisible();
     await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(10);
@@ -340,7 +343,15 @@ export const SelectedExpress = meta.story({
     await userEvent.click(canvas.getByRole("button", { name: /^P2 急行 1本目 水城 / }));
     await expect(header).toHaveAttribute("aria-pressed", "true");
     await expect(header).toHaveStyle({ borderTopColor: stripe, borderTopWidth: "4px" });
-    await expect(canvas.getByText(/セルを選ぶか右クリック/)).toBeVisible();
+    await expect(canvas.queryByText(/右クリック/)).toBeNull();
+    await expect(canvas.getByRole("button", { name: /^P2 急行 1本目 水城 / })).toHaveAttribute(
+      "title",
+      "発時刻　右クリックで運転区間を変更",
+    );
+    await expect(canvas.getByRole("button", { name: /^P2 急行 1本目 山の手 / })).toHaveAttribute(
+      "title",
+      "着時刻　右クリックで運転区間を変更",
+    );
   },
 });
 
