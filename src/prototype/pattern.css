@@ -98,7 +98,7 @@ body:has(.suji) {
   width: 118px;
   margin-top: 4px;
 }
-.suji :is(button, select, summary, g[role]) {
+.suji :is(button, select, summary, g[role="button"]) {
   cursor: pointer;
 }
 .suji button:disabled {
@@ -582,7 +582,18 @@ body:has(.suji) {
 .suji .preview-mode .views .timetable {
   max-height: max(360px, calc(100dvh - 350px));
 }
-.suji .full-diagram .views .diagram,
+.suji .full-diagram .views .diagram {
+  max-height: max(360px, calc(100dvh - 360px));
+}
+.suji .line-info {
+  background: #f1f6f8;
+  color: #244455;
+  border-radius: 5px;
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
 .suji .full-diagram .views .timetable {
   max-height: max(360px, calc(100dvh - 410px));
 }

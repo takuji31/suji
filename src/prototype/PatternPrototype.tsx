@@ -52,6 +52,7 @@ export function PatternPrototype({
   const { scale, spacing } = settings ?? localSettings;
   const updateSettings = onSettingsChange ?? setLocalSettings;
   function switchView(next: View) {
+    setHoverKey(undefined);
     setAnchor(null);
     if (onViewChange) onViewChange(next);
     else setLocalView(next);
@@ -184,6 +185,11 @@ export function PatternPrototype({
     ? schedules.flatMap((s) => s.trains).sort((a, b) => a.time(a.a) - b.time(b.a))
     : ownTrains;
   type Train = typeof train;
+  const [hoverKey, setHoverKey] = useState<string>();
+  const hovered = trains.find((t) => t.key === hoverKey);
+  function trainInfo(t: Train) {
+    return `P${t.pattern.id} ${title(t.pattern)} ${t.n}本目 ${stations[t.a]} ${clock(t.time(t.a))} → ${stations[t.b]} ${clock(t.time(t.b))}${t.label ? " " + t.label : ""}`;
+  }
   function isActive(t: Train) {
     return t.pattern.id === id && (preview || active === t.n);
   }
@@ -654,6 +660,15 @@ export function PatternPrototype({
           />
         </label>
       </div>
+      {separate && (
+        <div className="line-info">
+          {hovered
+            ? trainInfo(hovered)
+            : preview
+              ? "線にポインターを合わせると列車の区間と時刻を表示します"
+              : trainInfo(train)}
+        </div>
+      )}
       <div
         className="scroll diagram"
         ref={diagram}
@@ -700,31 +715,40 @@ export function PatternPrototype({
                 return (
                   <g
                     key={t.key}
-                    role="button"
-                    aria-label={
-                      (multi ? "P" + t.pattern.id + " " + t.pattern.kind + " " : "") +
-                      t.n +
-                      "本目の線"
-                    }
-                    aria-pressed={isActive(t)}
-                    tabIndex={0}
-                    onClick={(e) => {
-                      const svg = e.currentTarget.ownerSVGElement;
-                      if (!svg || !e.detail) {
-                        chooseTrain(t);
-                        return;
-                      }
-                      const row = Math.round(
-                        (e.clientY - svg.getBoundingClientRect().top - y(0)) / spacing,
-                      );
-                      chooseTrain(t, Math.max(t.a, Math.min(row, t.b)));
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        chooseTrain(t);
-                      }
-                    }}
+                    {...(separate
+                      ? {
+                          role: "img",
+                          "aria-label": trainInfo(t),
+                          "aria-current": isActive(t),
+                          onMouseEnter: () => setHoverKey(t.key),
+                          onMouseLeave: () => setHoverKey(undefined),
+                        }
+                      : {
+                          role: "button",
+                          "aria-label":
+                            (multi ? "P" + t.pattern.id + " " + t.pattern.kind + " " : "") +
+                            t.n +
+                            "本目の線",
+                          "aria-pressed": isActive(t),
+                          tabIndex: 0,
+                          onClick: (e: React.MouseEvent<SVGGElement>) => {
+                            const svg = e.currentTarget.ownerSVGElement;
+                            if (!svg || !e.detail) {
+                              chooseTrain(t);
+                              return;
+                            }
+                            const row = Math.round(
+                              (e.clientY - svg.getBoundingClientRect().top - y(0)) / spacing,
+                            );
+                            chooseTrain(t, Math.max(t.a, Math.min(row, t.b)));
+                          },
+                          onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              chooseTrain(t);
+                            }
+                          },
+                        })}
                     color={
                       multi
                         ? color(t.pattern)
@@ -735,10 +759,7 @@ export function PatternPrototype({
                             : "#7292ab"
                     }
                   >
-                    <title>
-                      P{t.pattern.id} {title(t.pattern)} {t.n}本目　{clock(t.time(t.a))} →{" "}
-                      {clock(t.time(t.b))}
-                    </title>
+                    {!separate && <title>{trainInfo(t)}</title>}
                     <polyline points={path} fill="none" stroke="transparent" strokeWidth="15" />
                     <polyline
                       points={path}
@@ -821,14 +842,15 @@ export function PatternPrototype({
             <h2>{preview ? "パターン編集" : "ダイヤの確認・個別編集"}</h2>
             <span>
               {preview
-                ? `P${id} ${title(pattern)} の全${count}本を調整　·　プレビューの列車を選ぶと個別編集へ`
-                : "線や時刻を選択して、1本ずつ運転区間を変更"}
+                ? `P${id} ${title(pattern)} の全${count}本を調整　·　時刻表から1本ずつ個別編集`
+                : "運転区間の変更は時刻表のセルから"}
             </span>
           </div>
           <button
             className="screen-action"
             onClick={() => {
               setAnchor(null);
+              setHoverKey(undefined);
               changeScreen(preview ? "trains" : "patterns");
             }}
           >
@@ -841,7 +863,9 @@ export function PatternPrototype({
           無効な変更　{n}本目 {stations[changes[n]?.from ?? from]} →{" "}
           {stations[changes[n]?.to ?? to]}
           　区間・本数を戻すと再び反映されます。{" "}
-          <button onClick={() => edit(n, {})}>変更を破棄</button>
+          {(!separate || view === "timetable") && (
+            <button onClick={() => edit(n, {})}>変更を破棄</button>
+          )}
         </p>
       ))}
       {multi ? (
@@ -879,7 +903,7 @@ export function PatternPrototype({
                 </button>
               ))}
             </div>
-            {!preview && editor}
+            {!preview && (!individual || view === "timetable") && editor}
             <div
               id="diagram-panel"
               role="tabpanel"
@@ -939,7 +963,7 @@ export function PatternPrototype({
           </div>
         </>
       )}
-      {multi && !preview && anchor && (
+      {multi && !preview && view === "timetable" && anchor && (
         <div
           className="cell-menu"
           ref={menuRef}

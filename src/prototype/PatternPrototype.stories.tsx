@@ -288,10 +288,31 @@ export const IndividualScreen = meta.story({
     await userEvent.click(canvas.getByRole("button", { name: /ダイヤの確認・個別編集へ/ }));
     await expect(canvas.getByRole("heading", { name: "ダイヤの確認・個別編集" })).toBeVisible();
     await expect(canvas.queryByLabelText("間隔（分）")).toBeNull();
-    await userEvent.click(canvas.getByRole("button", { name: "P2 急行 2本目の線" }));
-    await expect(canvas.getByRole("button", { name: "P2 急行 2本目の線" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(canvas.queryByRole("button", { name: /本目の線/ })).toBeNull();
+    await expect(canvas.queryByText("終着駅にする")).toBeNull();
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^P2 急行 2本目 水城 / }));
+    await userEvent.click(canvas.getByRole("tab", { name: "ダイヤグラム" }));
+    const selected = canvas.getByRole("img", { name: /P2 急行 朝 2本目/ });
+    await expect(selected).toHaveAttribute("aria-current", "true");
+    const other = canvas.getByRole("img", { name: /P1 普通 朝 1本目/ });
+    await userEvent.hover(other);
+    await expect(canvas.getByText(/P1 普通 朝 1本目 青葉台 07:00 → 山の手/)).toBeVisible();
+    await userEvent.click(other);
+    await expect(selected).toHaveAttribute("aria-current", "true");
+    await userEvent.unhover(other);
+    await expect(canvas.getByText(/P2 急行 朝 2本目 青葉台/)).toBeVisible();
+  },
+});
+export const ReadOnlyPreview = meta.story({
+  args: { variant: "E" },
+  play: async ({ canvas, userEvent }) => {
+    const line = canvas.getByRole("img", { name: /P2 急行 朝 1本目/ });
+    await userEvent.click(line);
+    await expect(canvas.getByRole("heading", { name: "パターン編集" })).toBeVisible();
+    await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(10);
+    await expect(line).not.toHaveAttribute("tabindex");
+    await expect(canvas.getByLabelText("駅間の広さ")).toBeEnabled();
+    await expect(canvas.getByLabelText("時間軸")).toBeEnabled();
   },
 });
