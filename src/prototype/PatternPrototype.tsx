@@ -1,4 +1,4 @@
-// /prototype/pattern?variant=A|B|C|D で、どこから1本を選ぶと区間を変えやすいかを比べる。
+// /prototype/pattern?variant=A|B|C|D|E で、どこから1本を選ぶと区間を変えやすいかを比べる。
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../stories/Button";
 import "./pattern.css";
@@ -16,14 +16,17 @@ import {
   type Change,
   type Pattern,
 } from "./patterns";
-const variants = ["A", "B", "C", "D"] as const;
+const variants = ["A", "B", "C", "D", "E"] as const;
 type Variant = (typeof variants)[number];
+export type Screen = "patterns" | "trains";
 export type View = "diagram" | "timetable";
-const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧", D: "タブ切り替え" };
+const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧", D: "タブ切り替え", E: "画面分割" };
 const clock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
 export function PatternPrototype({
   variant,
+  screen: controlledScreen,
+  onScreenChange,
   view: controlledView,
   onViewChange,
   settings,
@@ -33,6 +36,8 @@ export function PatternPrototype({
   onSwitch,
 }: {
   variant: Variant;
+  screen?: Screen;
+  onScreenChange?: (next: Screen) => void;
   view?: View;
   onViewChange?: (next: View) => void;
   settings?: DiagramSettings;
@@ -55,10 +60,19 @@ export function PatternPrototype({
   const { stations, bases } = line;
   const initial = samplePatterns(line.initial, sample);
   const last = stations.length - 1;
-  const multi = variant === "D";
+  const separate = variant === "E";
+  const multi = variant === "D" || separate;
+  const [localScreen, setLocalScreen] = useState<Screen>("patterns");
+  const screen = controlledScreen ?? localScreen;
+  const changeScreen = onScreenChange ?? setLocalScreen;
+  const preview = separate && screen === "patterns";
+  const individual = separate && screen === "trains";
+  const [editingId, setEditingId] = useState(1);
+
   const [patterns, setPatterns] = useState(initial);
   const [baseByKind, setBases] = useState(bases);
-  const [id, setId] = useState(1);
+  const [trainPatternId, setId] = useState(1);
+  const id = preview ? editingId : trainPatternId;
   const index = patterns.findIndex((p) => p.id === id);
   const pattern = patterns[index];
   const { from, to, start, interval, count, changes, kind } = pattern;
@@ -75,8 +89,8 @@ export function PatternPrototype({
   }
   const [selected, select] = useState(3);
   const [station, pick] = useState(3);
-  const sidePanel = variant === "A" || variant === "D";
-  const cellEditing = variant === "B" || variant === "D";
+  const sidePanel = variant === "A" || multi;
+  const cellEditing = variant === "B" || multi;
   const active = Math.min(selected, count);
   const patternList = useRef<HTMLDivElement>(null);
   const diagram = useRef<HTMLDivElement>(null);
@@ -98,7 +112,7 @@ export function PatternPrototype({
     };
     reveal(patternList.current, "y");
     reveal(timetable.current, "x");
-  }, [multi, id, active, patterns.length, view, scale]);
+  }, [multi, id, active, patterns.length, view, scale, screen]);
   const menuRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; cell: HTMLButtonElement } | null>(
     null,
@@ -171,9 +185,10 @@ export function PatternPrototype({
     : ownTrains;
   type Train = typeof train;
   function isActive(t: Train) {
-    return t.pattern.id === id && active === t.n;
+    return t.pattern.id === id && (preview || active === t.n);
   }
   function chooseTrain(t: Train, i?: number) {
+    if (preview) changeScreen("trains");
     setId(t.pattern.id);
     choose(t.n, i ?? t.a);
   }
@@ -183,6 +198,7 @@ export function PatternPrototype({
       ? { ...pattern, id: nextId, name: pattern.name + " 複製", changes: {} }
       : { ...initial[0], id: nextId, name: "新規" + nextId, start: 480, count: 1, changes: {} };
     setPatterns([...patterns, next]);
+    setEditingId(nextId);
     setId(nextId);
     choose(1, next.from);
   }
@@ -249,6 +265,7 @@ export function PatternPrototype({
                 key={p.id}
                 aria-pressed={id === p.id}
                 onClick={() => {
+                  setEditingId(p.id);
                   setId(p.id);
                   choose(1, p.from);
                 }}
@@ -353,7 +370,7 @@ export function PatternPrototype({
               <span>
                 {i === 0 ? (
                   "—"
-                ) : variant === "D" ? (
+                ) : multi ? (
                   <RunTime
                     station={name}
                     minutes={runs[i]}
@@ -377,7 +394,7 @@ export function PatternPrototype({
             </div>
           ))}
         </div>
-        {variant === "D" ? (
+        {multi ? (
           <>
             前駅からの所要時間（時間:分）
             <br />5 → 0:05　135 → 1:35
@@ -474,11 +491,13 @@ export function PatternPrototype({
       <h2>
         時刻表{" "}
         <small>
-          {variant === "D"
-            ? "セルを右クリックして区間を変更　·　"
-            : cellEditing
-              ? "駅の時刻を選んで区間を変更　·　"
-              : ""}
+          {preview
+            ? "列車を選んで個別編集へ　·　"
+            : multi
+              ? "セルを右クリックして区間を変更　·　"
+              : cellEditing
+                ? "駅の時刻を選んで区間を変更　·　"
+                : ""}
           終着駅のみ着時刻
         </small>
       </h2>
@@ -512,10 +531,11 @@ export function PatternPrototype({
                   <td key={t.key} data-pattern={t.pattern.id === id} data-column={isActive(t)}>
                     <button
                       disabled={i < t.pattern.from || i > t.pattern.to || t.base.pass.includes(i)}
-                      aria-haspopup={variant === "D" ? "menu" : undefined}
+                      aria-haspopup={multi && !preview ? "menu" : undefined}
                       onContextMenu={(e) => {
                         if (
-                          variant !== "D" ||
+                          !multi ||
+                          preview ||
                           i < t.pattern.from ||
                           i > t.pattern.to ||
                           t.base.pass.includes(i)
@@ -532,7 +552,7 @@ export function PatternPrototype({
                           y: keyboard ? rect.bottom : e.clientY,
                         });
                       }}
-                      data-focus={cellEditing && station === i && isActive(t)}
+                      data-focus={!preview && cellEditing && station === i && isActive(t)}
                       onClick={() => chooseTrain(t, i)}
                     >
                       <span className="cell-name">
@@ -598,7 +618,7 @@ export function PatternPrototype({
     const top = y(station);
     if (top < panel.scrollTop + 12 || top > panel.scrollTop + panel.clientHeight - 48)
       panel.scrollTop = top - panel.clientHeight / 2;
-  }, [station, spacing, view, id, active, width, variant]);
+  }, [station, spacing, view, id, active, width, variant, screen]);
 
   const graph = (
     <section>
@@ -606,7 +626,9 @@ export function PatternPrototype({
         <h2>
           ダイヤグラム{" "}
           <small>
-            {rowLabel}・全{trains.length}本　太線は選択中　<span className="key">◆ 個別の変更</span>
+            {rowLabel}・全{trains.length}本　
+            {preview ? "太線は編集中のパターン　" : "太線は選択中　"}
+            <span className="key">◆ 個別の変更</span>
           </small>
         </h2>
         <label>
@@ -650,7 +672,7 @@ export function PatternPrototype({
         <div className="plot" style={{ width, height }}>
           <div className="station-axis">
             {stations.map((name, i) => (
-              <span key={name} style={{ top: y(i) }} data-current={station === i}>
+              <span key={name} style={{ top: y(i) }} data-current={!preview && station === i}>
                 {name}
               </span>
             ))}
@@ -663,7 +685,7 @@ export function PatternPrototype({
               <path
                 key={name}
                 d={`M84 ${y(i)}H${width - 20}`}
-                stroke={station === i ? "#79ada7" : "#c4d2da"}
+                stroke={!preview && station === i ? "#79ada7" : "#c4d2da"}
               />
             ))}
             {[...trains]
@@ -762,7 +784,7 @@ export function PatternPrototype({
               <a
                 key={key}
                 className="line-link"
-                href={`/prototype/pattern?variant=D&stations=${stations.length}&sample=${key}&view=${view}&scale=${scale}&spacing=${spacing}`}
+                href={`/prototype/pattern?variant=${separate ? "E" : "D"}&stations=${stations.length}&sample=${key}&view=${view}&scale=${scale}&spacing=${spacing}&screen=${screen}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -772,7 +794,7 @@ export function PatternPrototype({
           })}
           <a
             className="line-link"
-            href={`/prototype/pattern?variant=${variant}&stations=${extended ? 6 : 18}&sample=${sample}&view=${view}&scale=${scale}&spacing=${spacing}`}
+            href={`/prototype/pattern?variant=${variant}&stations=${extended ? 6 : 18}&sample=${sample}&view=${view}&scale=${scale}&spacing=${spacing}&screen=${screen}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -786,12 +808,34 @@ export function PatternPrototype({
           onClick={() => {
             updateSettings(defaultSettings);
             setPatterns(initial);
+            setEditingId(1);
             setId(1);
             setBases(bases);
             choose(3, 3);
           }}
         />
       </div>
+      {separate && (
+        <div className="screen-heading">
+          <div>
+            <h2>{preview ? "パターン編集" : "ダイヤの確認・個別編集"}</h2>
+            <span>
+              {preview
+                ? `P${id} ${title(pattern)} の全${count}本を調整　·　プレビューの列車を選ぶと個別編集へ`
+                : "線や時刻を選択して、1本ずつ運転区間を変更"}
+            </span>
+          </div>
+          <button
+            className="screen-action"
+            onClick={() => {
+              setAnchor(null);
+              changeScreen(preview ? "trains" : "patterns");
+            }}
+          >
+            {preview ? "ダイヤの確認・個別編集へ →" : "← パターン編集に戻る"}
+          </button>
+        </div>
+      )}
       {invalid.map((n) => (
         <p role="alert" key={n}>
           無効な変更　{n}本目 {stations[changes[n]?.from ?? from]} →{" "}
@@ -801,10 +845,19 @@ export function PatternPrototype({
         </p>
       ))}
       {multi ? (
-        <div className="split workspace">
-          {inputs}
+        <div
+          className={
+            individual
+              ? "full-diagram"
+              : preview
+                ? "split workspace preview-mode"
+                : "split workspace"
+          }
+        >
+          {!individual && inputs}
           <div className="views">
             <div role="tablist" aria-label="表示切り替え">
+              {preview && <b className="preview-title">プレビュー</b>}
               {(["diagram", "timetable"] as const).map((key) => (
                 <button
                   key={key}
@@ -826,7 +879,7 @@ export function PatternPrototype({
                 </button>
               ))}
             </div>
-            {editor}
+            {!preview && editor}
             <div
               id="diagram-panel"
               role="tabpanel"
@@ -886,7 +939,7 @@ export function PatternPrototype({
           </div>
         </>
       )}
-      {variant === "D" && anchor && (
+      {multi && !preview && anchor && (
         <div
           className="cell-menu"
           ref={menuRef}

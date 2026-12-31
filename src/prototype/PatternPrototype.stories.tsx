@@ -266,3 +266,32 @@ export const RestoredSettings = meta.story({
     await expect(args.onSettingsChange).toHaveBeenCalledWith({ scale: 1.5, spacing: 96 });
   },
 });
+
+export const SeparateScreens = meta.story({
+  args: { variant: "E" },
+  play: async ({ canvas, userEvent }) => {
+    const button = (name: RegExp) => canvas.getByRole("button", { name });
+    await expect(canvas.queryByText("終着駅にする")).toBeNull();
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    await userEvent.click(button(/^P2 急行 1本目 水城 /));
+    await expect(canvas.queryByLabelText("パターン名")).toBeNull();
+    await userEvent.click(button(/^終着駅にする$/));
+    await expect(button(/^P2 急行 1本目 水城 /)).toHaveTextContent("07:20終");
+    await userEvent.click(button(/パターン編集に戻る/));
+    await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(10);
+    await expect(button(/^P2 急行 1本目 水城 /)).toHaveTextContent("07:20終");
+  },
+});
+export const IndividualScreen = meta.story({
+  args: { variant: "E", extended: true, sample: "mixed" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /ダイヤの確認・個別編集へ/ }));
+    await expect(canvas.getByRole("heading", { name: "ダイヤの確認・個別編集" })).toBeVisible();
+    await expect(canvas.queryByLabelText("間隔（分）")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "P2 急行 2本目の線" }));
+    await expect(canvas.getByRole("button", { name: "P2 急行 2本目の線" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  },
+});

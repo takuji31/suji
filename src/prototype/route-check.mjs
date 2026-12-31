@@ -67,6 +67,23 @@ try {
   await page.waitForURL(
     (url) => url.searchParams.get("scale") === "1" && url.searchParams.get("spacing") === "80",
   );
+  await page.goto(
+    "http://localhost:3218/prototype/pattern?variant=E&stations=18&view=timetable&sample=mixed&spacing=96&scale=1.5&screen=patterns",
+  );
+  await page.waitForLoadState("networkidle");
+  const name = page.getByLabel("パターン名");
+  await name.fill("朝ラッシュ");
+  await page.getByRole("button", { name: /^P2 急行 1本目 水城 / }).click();
+  await page.waitForURL((url) => url.searchParams.get("screen") === "trains");
+  assert.equal(await name.count(), 0);
+  await page.getByRole("button", { name: "終着駅にする" }).click();
+  await page.goBack();
+  await page.waitForURL((url) => url.searchParams.get("screen") === "patterns");
+  assert.equal(await name.inputValue(), "朝ラッシュ");
+  assert.equal(await page.getByLabel("間隔（分）").inputValue(), "6");
+  await page.getByRole("button", { name: /^P2 急行 1本目 水城 .*終/ }).waitFor();
+  await tab("ダイヤグラム").click();
+  await checkSettings();
   console.log("タブ、倍率、駅間、履歴、入力保持、再読み込み、別の例、リセットを確認");
 } finally {
   await browser.close();

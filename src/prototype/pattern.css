@@ -546,3 +546,48 @@ body:has(.suji) {
     padding-block: 6px;
   }
 }
+.suji .screen-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-block: 12px;
+  border-top: 1px solid #cddae1;
+}
+.suji .screen-heading h2 {
+  font-size: 21px;
+  margin: 0 0 3px;
+}
+.suji .screen-heading span {
+  font-size: 13px;
+  color: #455c70;
+}
+.suji .screen-heading button.screen-action {
+  background: #006960;
+  color: white;
+  border-color: #006960;
+  padding: 10px 16px;
+}
+.suji .preview-title {
+  align-self: center;
+  margin-right: auto;
+  color: #455c70;
+}
+.suji .preview-mode .patterns {
+  max-height: calc(100dvh - 175px);
+}
+.suji .preview-mode .views .diagram,
+.suji .preview-mode .views .timetable {
+  max-height: max(360px, calc(100dvh - 350px));
+}
+.suji .full-diagram .views .diagram,
+.suji .full-diagram .views .timetable {
+  max-height: max(360px, calc(100dvh - 410px));
+}
+@media (max-width: 920px) {
+  .suji .preview-mode .patterns {
+    max-height: none;
+  }
+}
