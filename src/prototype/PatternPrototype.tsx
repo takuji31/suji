@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../stories/Button";
 import "./pattern.css";
+import { defaultSettings, scales, spacingRange, type DiagramSettings } from "./diagramSettings";
 
 import {
   samplePatterns,
@@ -25,6 +26,8 @@ export function PatternPrototype({
   variant,
   view: controlledView,
   onViewChange,
+  settings,
+  onSettingsChange,
   extended = false,
   sample = "normal",
   onSwitch,
@@ -32,13 +35,17 @@ export function PatternPrototype({
   variant: Variant;
   view?: View;
   onViewChange?: (next: View) => void;
+  settings?: DiagramSettings;
+  onSettingsChange?: (next: DiagramSettings) => void;
   extended?: boolean;
   sample?: Sample;
   onSwitch: (next: Variant) => void;
 }) {
   const [localView, setLocalView] = useState<View>("diagram");
   const view = controlledView ?? localView;
-  const [scale, setScale] = useState(1);
+  const [localSettings, setLocalSettings] = useState(defaultSettings);
+  const { scale, spacing } = settings ?? localSettings;
+  const updateSettings = onSettingsChange ?? setLocalSettings;
   function switchView(next: View) {
     setAnchor(null);
     if (onViewChange) onViewChange(next);
@@ -579,7 +586,6 @@ export function PatternPrototype({
     Math.max(availableWidth, 700, trains.length * 56 + 130, steps * 56 + 140) * scale,
   );
   const x = (m: number) => 100 + ((m - origin) * (width - 140)) / (steps * tick);
-  const [spacing, setSpacing] = useState(80);
   const y = (i: number) => 18 + i * spacing;
   const height = y(last) + 22;
   const rowLabel = stations.length + "駅";
@@ -605,8 +611,11 @@ export function PatternPrototype({
         </h2>
         <label>
           時間軸
-          <select value={scale} onChange={(e) => setScale(Number(e.target.value))}>
-            {[1, 1.5, 2, 3].map((v) => (
+          <select
+            value={scale}
+            onChange={(e) => updateSettings({ scale: Number(e.target.value), spacing })}
+          >
+            {scales.map((v) => (
               <option key={v} value={v}>
                 {v * 100}%
               </option>
@@ -617,11 +626,9 @@ export function PatternPrototype({
           駅間の広さ
           <input
             type="range"
-            min={48}
-            max={128}
-            step={8}
+            {...spacingRange}
             value={spacing}
-            onChange={(e) => setSpacing(e.target.valueAsNumber)}
+            onChange={(e) => updateSettings({ scale, spacing: e.target.valueAsNumber })}
           />
         </label>
       </div>
@@ -755,7 +762,7 @@ export function PatternPrototype({
               <a
                 key={key}
                 className="line-link"
-                href={`/prototype/pattern?variant=D&stations=${stations.length}&sample=${key}&view=${view}`}
+                href={`/prototype/pattern?variant=D&stations=${stations.length}&sample=${key}&view=${view}&scale=${scale}&spacing=${spacing}`}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -765,7 +772,7 @@ export function PatternPrototype({
           })}
           <a
             className="line-link"
-            href={`/prototype/pattern?variant=${variant}&stations=${extended ? 6 : 18}&sample=${sample}&view=${view}`}
+            href={`/prototype/pattern?variant=${variant}&stations=${extended ? 6 : 18}&sample=${sample}&view=${view}&scale=${scale}&spacing=${spacing}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -777,8 +784,7 @@ export function PatternPrototype({
           size="small"
           label="初期状態に戻す"
           onClick={() => {
-            setScale(1);
-            setSpacing(80);
+            updateSettings(defaultSettings);
             setPatterns(initial);
             setId(1);
             setBases(bases);

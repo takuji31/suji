@@ -21,6 +21,24 @@ try {
   await page.waitForLoadState("networkidle");
   await page.getByLabel("パターン名").fill("早朝");
   await page.getByRole("button", { name: /普通 早朝/ }).waitFor();
+  const scale = page.getByLabel("時間軸");
+  const spacing = page.getByLabel("駅間の広さ");
+  const historySize = await page.evaluate(() => history.length);
+  await scale.selectOption("1.5");
+  await page.waitForURL((url) => url.searchParams.get("scale") === "1.5");
+  await spacing.press("ArrowRight");
+  await page.waitForURL((url) => url.searchParams.get("spacing") === "88");
+  await spacing.press("ArrowRight");
+  await page.waitForURL((url) => url.searchParams.get("spacing") === "96");
+  assert.equal(await page.evaluate(() => history.length), historySize);
+  const checkSettings = async () => {
+    const params = new URL(page.url()).searchParams;
+    assert.equal(params.get("scale"), "1.5");
+    assert.equal(params.get("spacing"), "96");
+    assert.equal(await scale.inputValue(), "1.5");
+    assert.equal(await spacing.inputValue(), "96");
+  };
+  await checkSettings();
   await tab("時刻表").click();
   await check("timetable");
   await page.getByRole("button", { name: /^P2 急行 1本目 山の手 / }).click();
@@ -36,7 +54,20 @@ try {
   assert.equal(await page.getByLabel("パターン名").inputValue(), "早朝");
   await page.reload();
   await check("timetable");
-  console.log("タブ、URL、履歴、入力保持、再読み込みを確認");
+  await page.waitForLoadState("networkidle");
+  await tab("ダイヤグラム").click();
+  await check("diagram");
+  await checkSettings();
+  const link = await page.getByRole("link", { name: /6駅の例/ }).getAttribute("href");
+  assert.ok(link);
+  await page.goto(new URL(link, page.url()).href);
+  await page.waitForLoadState("networkidle");
+  await checkSettings();
+  await page.getByRole("button", { name: "初期状態に戻す" }).click();
+  await page.waitForURL(
+    (url) => url.searchParams.get("scale") === "1" && url.searchParams.get("spacing") === "80",
+  );
+  console.log("タブ、倍率、駅間、履歴、入力保持、再読み込み、別の例、リセットを確認");
 } finally {
   await browser.close();
 }

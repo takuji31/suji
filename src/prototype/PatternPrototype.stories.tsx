@@ -257,3 +257,12 @@ export const ThreeMinuteMixed = meta.story({
     await expect(separation()).toBeGreaterThan(before * 1.9);
   },
 });
+export const RestoredSettings = meta.story({
+  args: { variant: "D", settings: { scale: 2, spacing: 96 }, onSettingsChange: fn() },
+  play: async ({ canvas, userEvent, args }) => {
+    await expect(canvas.getByLabelText("時間軸")).toHaveValue("2");
+    await expect(canvas.getByLabelText("駅間の広さ")).toHaveValue("96");
+    await userEvent.selectOptions(canvas.getByLabelText("時間軸"), "150%");
+    await expect(args.onSettingsChange).toHaveBeenCalledWith({ scale: 1.5, spacing: 96 });
+  },
+});
