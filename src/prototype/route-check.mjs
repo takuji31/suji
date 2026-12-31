@@ -72,14 +72,31 @@ try {
   );
   await page.waitForLoadState("networkidle");
   const name = page.getByLabel("パターン名");
+  const positions = () =>
+    Promise.all(["ダイヤグラム", "時刻表"].map((label) => tab(label).boundingBox()));
+  const capture = async (screen) => {
+    if (process.env.SUJI_CAPTURE_DIR)
+      await page.screenshot({
+        animations: "disabled",
+        path: process.env.SUJI_CAPTURE_DIR + "/" + screen + ".png",
+        clip: { x: 0, y: 0, width: 1366, height: 490 },
+      });
+  };
+  const before = await positions();
+  await capture("patterns");
+  assert.ok(before.every(Boolean));
   await name.fill("朝ラッシュ");
   await page.getByRole("button", { name: /^P2 急行 1本目 水城 / }).click();
   await page.waitForURL((url) => url.searchParams.get("screen") === "trains");
   assert.equal(await name.count(), 0);
+  assert.deepEqual(await positions(), before);
+  console.log("両画面のタブ位置", before);
+  await capture("trains");
   await page.getByRole("button", { name: "終着駅にする" }).click();
   await page.goBack();
   await page.waitForURL((url) => url.searchParams.get("screen") === "patterns");
   assert.equal(await name.inputValue(), "朝ラッシュ");
+  assert.deepEqual(await positions(), before);
   assert.equal(await page.getByLabel("間隔（分）").inputValue(), "6");
   await page.getByRole("button", { name: /^P2 急行 1本目 水城 .*終/ }).waitFor();
   await tab("ダイヤグラム").click();

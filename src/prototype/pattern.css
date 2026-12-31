@@ -497,13 +497,13 @@ body:has(.suji) {
 .suji .views {
   min-width: 0;
 }
-.suji .views [role="tablist"] {
+.suji [role="tablist"] {
   display: flex;
   gap: 4px;
   margin-bottom: 10px;
   border-bottom: 1px solid #bdcdd5;
 }
-.suji .views button[role="tab"] {
+.suji button[role="tab"] {
   background: transparent;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -511,7 +511,7 @@ body:has(.suji) {
   padding: 9px 20px;
   font-weight: 600;
 }
-.suji .views button[role="tab"][aria-selected="true"] {
+.suji button[role="tab"][aria-selected="true"] {
   color: #006960;
   border-color: #006960;
   background: white;
@@ -550,19 +550,45 @@ body:has(.suji) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
   padding-block: 12px;
   border-top: 1px solid #cddae1;
 }
 .suji .screen-heading h2 {
   font-size: 21px;
-  margin: 0 0 3px;
+  margin: 0;
 }
-.suji .screen-heading span {
+.suji .screen-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #bdcdd5;
+  margin-bottom: 14px;
+}
+.suji .screen-tabs [role="tablist"] {
+  margin: 0;
+  border: 0;
+  flex-shrink: 0;
+}
+.suji .screen-tabs span {
+  margin-left: auto;
   font-size: 13px;
   color: #455c70;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .suji .screen-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .suji .screen-heading h2 {
+    font-size: 18px;
+  }
+  .suji .screen-tabs span {
+    display: none;
+  }
 }
 .suji .screen-heading button.screen-action {
   background: #006960;
@@ -570,13 +596,8 @@ body:has(.suji) {
   border-color: #006960;
   padding: 10px 16px;
 }
-.suji .preview-title {
-  align-self: center;
-  margin-right: auto;
-  color: #455c70;
-}
 .suji .preview-mode .patterns {
-  max-height: calc(100dvh - 175px);
+  max-height: calc(100dvh - 218px);
 }
 .suji .preview-mode .views .diagram,
 .suji .preview-mode .views .timetable {

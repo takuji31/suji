@@ -789,6 +789,30 @@ export function PatternPrototype({
       </div>
     </section>
   );
+  const tabs = (
+    <div role="tablist" aria-label="表示切り替え">
+      {(["diagram", "timetable"] as const).map((key) => (
+        <button
+          key={key}
+          id={key + "-tab"}
+          role="tab"
+          aria-controls={key + "-panel"}
+          aria-selected={view === key}
+          tabIndex={view === key ? 0 : -1}
+          onClick={() => switchView(key)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            const next = key === "diagram" ? "timetable" : "diagram";
+            document.getElementById(next + "-tab")?.focus();
+            switchView(next);
+          }}
+        >
+          {key === "diagram" ? "ダイヤグラム" : "時刻表"}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <main className="suji" lang="ja">
       <div className="mast">
@@ -838,14 +862,7 @@ export function PatternPrototype({
       </div>
       {separate && (
         <div className="screen-heading">
-          <div>
-            <h2>{preview ? "パターン編集" : "ダイヤの確認・個別編集"}</h2>
-            <span>
-              {preview
-                ? `P${id} ${title(pattern)} の全${count}本を調整　·　時刻表から1本ずつ個別編集`
-                : "運転区間の変更は時刻表のセルから"}
-            </span>
-          </div>
+          <h2>{preview ? "パターン編集" : "ダイヤの確認・個別編集"}</h2>
           <button
             className="screen-action"
             onClick={() => {
@@ -856,6 +873,18 @@ export function PatternPrototype({
           >
             {preview ? "ダイヤの確認・個別編集へ →" : "← パターン編集に戻る"}
           </button>
+        </div>
+      )}
+      {separate && (
+        <div className="screen-tabs">
+          {tabs}
+          <span>
+            {preview
+              ? `プレビュー　P${id} ${title(pattern)}・全${count}本`
+              : view === "diagram"
+                ? "列車の個別編集は時刻表から"
+                : "セルを選んで1本ずつ運転区間を変更"}
+          </span>
         </div>
       )}
       {invalid.map((n) => (
@@ -880,29 +909,7 @@ export function PatternPrototype({
         >
           {!individual && inputs}
           <div className="views">
-            <div role="tablist" aria-label="表示切り替え">
-              {preview && <b className="preview-title">プレビュー</b>}
-              {(["diagram", "timetable"] as const).map((key) => (
-                <button
-                  key={key}
-                  id={key + "-tab"}
-                  role="tab"
-                  aria-controls={key + "-panel"}
-                  aria-selected={view === key}
-                  tabIndex={view === key ? 0 : -1}
-                  onClick={() => switchView(key)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-                    e.preventDefault();
-                    const next = key === "diagram" ? "timetable" : "diagram";
-                    document.getElementById(next + "-tab")?.focus();
-                    switchView(next);
-                  }}
-                >
-                  {key === "diagram" ? "ダイヤグラム" : "時刻表"}
-                </button>
-              ))}
-            </div>
+            {!separate && tabs}
             {!preview && (!individual || view === "timetable") && editor}
             <div
               id="diagram-panel"

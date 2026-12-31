@@ -273,7 +273,14 @@ export const SeparateScreens = meta.story({
     const button = (name: RegExp) => canvas.getByRole("button", { name });
     await expect(canvas.queryByText("終着駅にする")).toBeNull();
     await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    const tabPositions = () =>
+      canvas.getAllByRole("tab").map((tab) => {
+        const { x, y } = tab.getBoundingClientRect();
+        return { x, y };
+      });
+    const before = tabPositions();
     await userEvent.click(button(/^P2 急行 1本目 水城 /));
+    await expect(tabPositions()).toEqual(before);
     await expect(canvas.queryByLabelText("パターン名")).toBeNull();
     await userEvent.click(button(/^終着駅にする$/));
     await expect(button(/^P2 急行 1本目 水城 /)).toHaveTextContent("07:20終");
