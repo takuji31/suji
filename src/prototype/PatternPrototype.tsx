@@ -194,7 +194,6 @@ export function PatternPrototype({
     return t.pattern.id === id && (preview || active === t.n);
   }
   function chooseTrain(t: Train, i?: number) {
-    if (preview) changeScreen("trains");
     setId(t.pattern.id);
     choose(t.n, i ?? t.a);
   }
@@ -497,13 +496,11 @@ export function PatternPrototype({
       <h2>
         時刻表{" "}
         <small>
-          {preview
-            ? "列車を選んで個別編集へ　·　"
-            : multi
-              ? "セルを右クリックして区間を変更　·　"
-              : cellEditing
-                ? "駅の時刻を選んで区間を変更　·　"
-                : ""}
+          {multi
+            ? "セルを右クリックして区間を変更　·　"
+            : cellEditing
+              ? "駅の時刻を選んで区間を変更　·　"
+              : ""}
           終着駅のみ着時刻
         </small>
       </h2>
@@ -537,11 +534,10 @@ export function PatternPrototype({
                   <td key={t.key} data-pattern={t.pattern.id === id} data-column={isActive(t)}>
                     <button
                       disabled={i < t.pattern.from || i > t.pattern.to || t.base.pass.includes(i)}
-                      aria-haspopup={multi && !preview ? "menu" : undefined}
+                      aria-haspopup={multi ? "menu" : undefined}
                       onContextMenu={(e) => {
                         if (
                           !multi ||
-                          preview ||
                           i < t.pattern.from ||
                           i > t.pattern.to ||
                           t.base.pass.includes(i)
@@ -558,7 +554,7 @@ export function PatternPrototype({
                           y: keyboard ? rect.bottom : e.clientY,
                         });
                       }}
-                      data-focus={!preview && cellEditing && station === i && isActive(t)}
+                      data-focus={cellEditing && station === i && isActive(t)}
                       onClick={() => chooseTrain(t, i)}
                     >
                       <span className="cell-name">
@@ -607,7 +603,7 @@ export function PatternPrototype({
     });
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [variant, view]);
+  }, [variant, view, screen]);
   const width = Math.round(
     Math.max(availableWidth, 700, trains.length * 56 + 130, steps * 56 + 140) * scale,
   );
@@ -633,7 +629,7 @@ export function PatternPrototype({
           ダイヤグラム{" "}
           <small>
             {rowLabel}・全{trains.length}本　
-            {preview ? "太線は編集中のパターン　" : "太線は選択中　"}
+            {preview ? `太線は P${id} ${title(pattern)}（${count}本）　` : "太線は選択中　"}
             <span className="key">◆ 個別の変更</span>
           </small>
         </h2>
@@ -875,15 +871,13 @@ export function PatternPrototype({
           </button>
         </div>
       )}
-      {separate && (
+      {individual && (
         <div className="screen-tabs">
           {tabs}
           <span>
-            {preview
-              ? `プレビュー　P${id} ${title(pattern)}・全${count}本`
-              : view === "diagram"
-                ? "列車の個別編集は時刻表から"
-                : "セルを選んで1本ずつ運転区間を変更"}
+            {view === "diagram"
+              ? "列車の個別編集は時刻表から"
+              : "セルを選んで1本ずつ運転区間を変更"}
           </span>
         </div>
       )}
@@ -892,25 +886,22 @@ export function PatternPrototype({
           無効な変更　{n}本目 {stations[changes[n]?.from ?? from]} →{" "}
           {stations[changes[n]?.to ?? to]}
           　区間・本数を戻すと再び反映されます。{" "}
-          {(!separate || view === "timetable") && (
+          {(!individual || view === "timetable") && (
             <button onClick={() => edit(n, {})}>変更を破棄</button>
           )}
         </p>
       ))}
-      {multi ? (
-        <div
-          className={
-            individual
-              ? "full-diagram"
-              : preview
-                ? "split workspace preview-mode"
-                : "split workspace"
-          }
-        >
+      {preview ? (
+        <div className="split workspace preview-mode">
+          {inputs}
+          <div className="views">{graph}</div>
+        </div>
+      ) : multi ? (
+        <div className={individual ? "full-diagram" : "split workspace"}>
           {!individual && inputs}
           <div className="views">
             {!separate && tabs}
-            {!preview && (!individual || view === "timetable") && editor}
+            {(!individual || view === "timetable") && editor}
             <div
               id="diagram-panel"
               role="tabpanel"

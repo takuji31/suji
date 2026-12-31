@@ -597,11 +597,10 @@ body:has(.suji) {
   padding: 10px 16px;
 }
 .suji .preview-mode .patterns {
-  max-height: calc(100dvh - 218px);
+  max-height: calc(100dvh - 166px);
 }
-.suji .preview-mode .views .diagram,
-.suji .preview-mode .views .timetable {
-  max-height: max(360px, calc(100dvh - 350px));
+.suji .preview-mode .views .diagram {
+  max-height: max(360px, calc(100dvh - 300px));
 }
 .suji .full-diagram .views .diagram {
   max-height: max(360px, calc(100dvh - 360px));

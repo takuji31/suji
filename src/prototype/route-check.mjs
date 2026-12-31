@@ -82,22 +82,34 @@ try {
         clip: { x: 0, y: 0, width: 1366, height: 490 },
       });
   };
-  const before = await positions();
+  const checkPreview = async () => {
+    assert.equal(await page.getByRole("tablist").count(), 0);
+    assert.equal(await page.locator("table").count(), 0);
+    await page.getByRole("region", { name: "ダイヤグラム" }).waitFor();
+    await checkSettings();
+  };
+  const openTrains = async () => {
+    await page.getByRole("button", { name: /ダイヤの確認・個別編集へ/ }).click();
+    await page.waitForURL((url) => url.searchParams.get("screen") === "trains");
+    await check("timetable");
+    assert.equal(await name.count(), 0);
+  };
+  await checkPreview();
   await capture("patterns");
-  assert.ok(before.every(Boolean));
   await name.fill("朝ラッシュ");
+  await openTrains();
+  const before = await positions();
+  assert.ok(before.every(Boolean));
   await page.getByRole("button", { name: /^P2 急行 1本目 水城 / }).click();
-  await page.waitForURL((url) => url.searchParams.get("screen") === "trains");
-  assert.equal(await name.count(), 0);
-  assert.deepEqual(await positions(), before);
-  console.log("両画面のタブ位置", before);
   await capture("trains");
   await page.getByRole("button", { name: "終着駅にする" }).click();
   await page.goBack();
   await page.waitForURL((url) => url.searchParams.get("screen") === "patterns");
   assert.equal(await name.inputValue(), "朝ラッシュ");
-  assert.deepEqual(await positions(), before);
   assert.equal(await page.getByLabel("間隔（分）").inputValue(), "6");
+  await checkPreview();
+  await openTrains();
+  assert.deepEqual(await positions(), before);
   await page.getByRole("button", { name: /^P2 急行 1本目 水城 .*終/ }).waitFor();
   await tab("ダイヤグラム").click();
   await checkSettings();

@@ -272,6 +272,10 @@ export const SeparateScreens = meta.story({
   play: async ({ canvas, userEvent }) => {
     const button = (name: RegExp) => canvas.getByRole("button", { name });
     await expect(canvas.queryByText("終着駅にする")).toBeNull();
+    await expect(canvas.queryByRole("tablist")).toBeNull();
+    await expect(canvas.queryByRole("table", { hidden: true })).toBeNull();
+    await expect(canvas.getByRole("region", { name: "ダイヤグラム" })).toBeVisible();
+    await userEvent.click(button(/ダイヤの確認・個別編集へ/));
     await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
     const tabPositions = () =>
       canvas.getAllByRole("tab").map((tab) => {
@@ -286,6 +290,10 @@ export const SeparateScreens = meta.story({
     await expect(button(/^P2 急行 1本目 水城 /)).toHaveTextContent("07:20終");
     await userEvent.click(button(/パターン編集に戻る/));
     await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(10);
+    await expect(canvas.queryByRole("tablist")).toBeNull();
+    await expect(canvas.getByRole("region", { name: "ダイヤグラム" })).toBeVisible();
+    await userEvent.click(button(/ダイヤの確認・個別編集へ/));
+    await expect(tabPositions()).toEqual(before);
     await expect(button(/^P2 急行 1本目 水城 /)).toHaveTextContent("07:20終");
   },
 });
