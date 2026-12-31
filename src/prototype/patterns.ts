@@ -54,9 +54,13 @@ const initial: Pattern[] = [
     changes: {},
   },
 ];
-const colors = ["#006960", "#b63e22", "#6743ac", "#1366ad", "#9a3567", "#72520b"];
+const colors: Record<Kind, string> = {
+  普通: "#006960",
+  急行: "#b63e22",
+  特急: "#6743ac",
+};
 export function color(p: Pattern) {
-  return colors[(p.id - 1) % colors.length];
+  return colors[p.kind];
 }
 export function title(p: Pattern) {
   return p.kind + " " + (p.name.trim() || "未設定");
@@ -78,12 +82,24 @@ export function calculate(pattern: Pattern, base: Base) {
       pass.includes(last);
     const a = invalid ? from : first,
       b = invalid ? to : last;
+    const scheduledStart = start + (n - 1) * interval;
     const time = (i: number) =>
-      start + (n - 1) * interval + offsets[i] - offsets[from] - (i === b ? stops[i] : 0);
+      scheduledStart + offsets[i] - offsets[from] - (i === b ? stops[i] : 0);
     const label = [a > from ? "途中始発" : "", b < to ? "途中打ち切り" : ""]
       .filter(Boolean)
       .join("・");
-    return { pattern, base, n, a, b, time, label, invalid, key: pattern.id + "-" + n };
+    return {
+      pattern,
+      base,
+      n,
+      a,
+      b,
+      scheduledStart,
+      time,
+      label,
+      invalid,
+      key: pattern.id + "-" + n,
+    };
   }
   return {
     trains: Array.from({ length: count }, (_, i) => resolve(i + 1)),

@@ -182,7 +182,7 @@ export function PatternPrototype({
   const { invalid, trains: ownTrains } = schedules[index];
   const train = ownTrains[active - 1];
   const trains = multi
-    ? schedules.flatMap((s) => s.trains).sort((a, b) => a.time(a.a) - b.time(b.a))
+    ? schedules.flatMap((s) => s.trains).sort((a, b) => a.scheduledStart - b.scheduledStart)
     : ownTrains;
   type Train = typeof train;
   const [hoverKey, setHoverKey] = useState<string>();

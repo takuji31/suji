@@ -343,3 +343,31 @@ export const SelectedExpress = meta.story({
     await expect(canvas.getByText(/セルを選ぶか右クリック/)).toBeVisible();
   },
 });
+
+export const ServiceColors = meta.story({
+  args: { variant: "E" },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "複製" }));
+    const lineColor = (name: RegExp) => canvas.getByRole("img", { name }).getAttribute("color");
+    const local = lineColor(/^P1 普通 朝 1本目 /);
+    const express = lineColor(/^P2 急行 朝 1本目 /);
+    await expect(local).not.toBe(express);
+    await expect(lineColor(/^P4 普通 朝 複製 1本目 /)).toBe(local);
+    await userEvent.selectOptions(canvas.getByLabelText("基準運転時分"), "急行");
+    await expect(lineColor(/^P4 急行 朝 複製 1本目 /)).toBe(express);
+  },
+});
+
+export const StableColumns = meta.story({
+  args: { variant: "E", screen: "trains", view: "timetable", sample: "mixed", extended: true },
+  play: async ({ canvas, userEvent }) => {
+    const columns = () =>
+      canvas.getAllByRole("columnheader").map((header) => header.textContent?.replace("変更", ""));
+    const before = columns();
+    const cell = canvas.getByRole("button", { name: /^P1 普通 1本目 水城 / });
+    await userEvent.pointer({ keys: "[MouseRight]", target: cell });
+    await userEvent.click(canvas.getByRole("menuitem", { name: "始発駅にする" }));
+    await expect(cell).toHaveTextContent("07:21始");
+    await expect(columns()).toEqual(before);
+  },
+});
