@@ -23,7 +23,7 @@ export const Timetable = meta.story({
   args: { variant: "B" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^4本目 中央公園 / }));
-    await userEvent.click(canvas.getByText("ここで打ち切り"));
+    await userEvent.click(canvas.getByText("終着駅にする"));
     await expect(canvas.getByRole("button", { name: /^4本目 中央公園 / })).toHaveTextContent(
       "07:41終",
     );
@@ -66,10 +66,10 @@ export const Combined = meta.story({
     await expect(field()).toHaveValue("1:35");
     await expect(canvas.getByRole("button", { name: /^1本目 桜川 / })).toHaveTextContent("08:36");
     await userEvent.click(canvas.getByRole("button", { name: /^1本目 桜川 / }));
-    await userEvent.click(canvas.getByText("ここから始発"));
+    await userEvent.click(canvas.getByText("始発駅にする"));
     await expect(canvas.getByRole("button", { name: /^1本目 青葉台 / })).toHaveTextContent("—");
     await userEvent.click(canvas.getByRole("button", { name: /^1本目 中央公園 / }));
-    await userEvent.click(canvas.getByText("ここで打ち切り"));
+    await userEvent.click(canvas.getByText("終着駅にする"));
     await expect(canvas.getByRole("button", { name: /^1本目 中央公園 / })).toHaveTextContent(
       "08:40終",
     );
@@ -99,16 +99,16 @@ export const CellMenu = meta.story({
     const item = (name: string) => canvas.getByRole("menuitem", { name });
     await open(/^4本目 中央公園 /);
     await expect(canvas.getByRole("menu", { name: "4本目 中央公園" })).toBeVisible();
-    await userEvent.click(item("ここで打ち切り"));
+    await userEvent.click(item("終着駅にする"));
     await expect(canvas.queryByRole("menu")).toBeNull();
     await expect(canvas.getByRole("button", { name: /^4本目 中央公園 / })).toHaveTextContent(
       "07:41終",
     );
     await open(/^4本目 桜川 /);
-    await userEvent.click(item("ここから始発"));
+    await userEvent.click(item("始発駅にする"));
     await expect(canvas.getByRole("button", { name: /^4本目 桜川 / })).toHaveTextContent("07:37始");
     await open(/^4本目 中央公園 /);
-    await expect(item("ここから始発")).toBeDisabled();
+    await expect(item("始発駅にする")).toBeDisabled();
     await userEvent.click(item("パターンに戻す"));
     await expect(canvas.getByRole("button", { name: /^4本目 港みらい / })).toHaveTextContent(
       "08:03",

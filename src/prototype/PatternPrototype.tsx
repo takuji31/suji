@@ -254,12 +254,12 @@ export function PatternPrototype({
   );
   const actions = [
     {
-      label: "ここから始発",
+      label: "始発駅にする",
       disabled: station < from || station >= train.b || station === train.a,
       run: () => setRange(station, train.b),
     },
     {
-      label: "ここで打ち切り",
+      label: "終着駅にする",
       disabled: station > to || station <= train.a || station === train.b,
       run: () => setRange(train.a, station),
     },
