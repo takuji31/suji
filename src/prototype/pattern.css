@@ -26,7 +26,7 @@ body:has(.suji) {
   color: inherit;
 }
 .suji h2 {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .suji small {
   font: normal 13px system-ui;
@@ -36,7 +36,7 @@ body:has(.suji) {
 .suji .mast {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   height: 60px;
 }
 .suji strong {
@@ -49,7 +49,7 @@ body:has(.suji) {
 .suji .split {
   display: grid;
   grid-template-columns: 294px minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   align-items: start;
 }
 .suji section,
@@ -57,13 +57,12 @@ body:has(.suji) {
   background: white;
   border: 1px solid #d5dfe7;
   border-radius: 10px;
-  padding: 14px 18px;
+  padding: 16px;
   margin-bottom: 12px;
   min-width: 0;
 }
 .suji .edit {
-  background: #e1f4f0;
-  border-color: #86c7bb;
+  border-color: #bbcbd4;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -76,13 +75,13 @@ body:has(.suji) {
 .suji .fields {
   display: flex;
   align-items: end;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .suji label,
 .suji details {
   font-size: 12px;
-  color: #455c70;
+  color: #496175;
 }
 .suji :is(input, select, button:not(.storybook-button)) {
   font: 500 14px system-ui;
@@ -90,12 +89,12 @@ body:has(.suji) {
   border-radius: 5px;
   border: 1px solid #bbcbd4;
   color: #173245;
-  padding: 6px 9px;
+  padding: 6px 8px;
   min-height: 32px;
 }
 .suji :is(input, select) {
   display: block;
-  width: 118px;
+  width: 120px;
   margin-top: 4px;
 }
 .suji :is(button, select, summary, g[role="button"]) {
@@ -110,7 +109,7 @@ body:has(.suji) {
   color: #005a56;
 }
 .suji details {
-  margin-top: 14px;
+  margin-top: 16px;
   border-top: 1px solid #dae4e9;
   padding-top: 10px;
 }
@@ -143,6 +142,7 @@ body:has(.suji) {
   white-space: nowrap;
   text-align: center;
   font: 14px system-ui;
+  font-variant-numeric: tabular-nums;
 }
 .suji th {
   background: #f2f6f9;
@@ -173,7 +173,7 @@ body:has(.suji) {
   font-size: 13px;
 }
 .suji td[data-column="true"] {
-  background: #e1f4f0;
+  background: #e6edf4;
 }
 .suji button[aria-pressed="true"],
 .suji button[data-focus="true"] {
@@ -193,7 +193,6 @@ body:has(.suji) {
 }
 .suji .key {
   color: #a34304;
-  margin-left: 10px;
 }
 .suji svg {
   display: block;
@@ -312,7 +311,8 @@ body:has(.suji) {
 .suji .pattern-heading {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 36px;
 }
 .suji .pattern-heading h2 {
   margin: 0 auto 0 0;
@@ -322,7 +322,7 @@ body:has(.suji) {
   gap: 4px;
   max-height: 190px;
   overflow: auto;
-  margin: 10px 0 14px;
+  margin: 12px 0 16px;
 }
 .suji .pattern-list button:not(.storybook-button) {
   min-width: 0;
@@ -334,12 +334,12 @@ body:has(.suji) {
   border-color: transparent;
 }
 .suji .pattern-list button[aria-pressed="true"] {
-  background: #e1f4f0;
-  border-color: #007867;
+  background: #e6edf4;
+  border-color: #496175;
   color: #173245;
 }
 .suji .pattern-list span:first-child {
-  border-left: 5px solid;
+  border-left: 4px solid;
   padding-left: 8px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -348,11 +348,11 @@ body:has(.suji) {
 }
 .suji .pattern-list span + span {
   font-size: 12px;
-  padding-left: 13px;
-  color: #385366;
+  padding-left: 12px;
+  color: #496175;
 }
 .suji .identity {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .suji .shared {
   margin-top: 4px;
@@ -365,9 +365,24 @@ body:has(.suji) {
 .suji .combined th,
 .suji .combined button {
   min-width: 66px;
+  font-variant-numeric: tabular-nums;
 }
 .suji .combined th button {
   font-size: 12px;
+}
+.suji .combined th button[aria-pressed="true"] {
+  background: #d2e0ec;
+  color: #173245;
+  font-weight: 700;
+}
+.suji .combined td button[data-focus="true"] {
+  background: #173245;
+  color: white;
+  box-shadow: inset 0 0 0 2px #173245;
+}
+.suji .combined button:focus-visible {
+  outline: 2px solid #1366ad;
+  outline-offset: -3px;
 }
 .suji .combined th button em {
   font-size: 10px;
@@ -384,15 +399,34 @@ body:has(.suji) {
 .suji .graph-heading label {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .suji .graph-heading {
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+}
+.suji .graph-heading h2,
+.suji .graph-heading small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
 }
 .suji .graph-heading h2 {
-  margin: 0;
+  min-height: 36px;
+  margin-right: auto;
+}
+.suji .line-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.suji .line-key::before {
+  content: "";
+  width: 24px;
+  border-top: 4px solid currentColor;
 }
 .suji .graph-heading input[type="range"] {
   margin: 0;
@@ -410,7 +444,7 @@ body:has(.suji) {
   height: 28px;
   background: white;
   z-index: 2;
-  color: #455c70;
+  color: #496175;
   font-size: 13px;
 }
 .suji .timeline time {
@@ -466,14 +500,12 @@ body:has(.suji) {
 }
 .suji .examples {
   display: flex;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
   align-items: center;
   font-size: 13px;
 }
-.suji .graph-heading h2 {
-  margin-right: auto;
-}
+
 .suji .graph-heading select {
   width: 82px;
   margin: 0;
@@ -491,7 +523,7 @@ body:has(.suji) {
     flex-wrap: wrap;
     height: auto;
     padding: 8px 0;
-    gap: 10px;
+    gap: 8px;
   }
 }
 .suji .views {
@@ -500,7 +532,7 @@ body:has(.suji) {
 .suji [role="tablist"] {
   display: flex;
   gap: 4px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   border-bottom: 1px solid #bdcdd5;
 }
 .suji button[role="tab"] {
@@ -540,10 +572,11 @@ body:has(.suji) {
   }
   .suji .workspace .pattern-heading {
     position: sticky;
-    top: -14px;
+    top: -16px;
     z-index: 1;
     background: white;
-    padding-block: 6px;
+    padding-top: 16px;
+    margin-top: -16px;
   }
 }
 .suji .screen-heading {
@@ -562,7 +595,7 @@ body:has(.suji) {
   align-items: center;
   gap: 16px;
   border-bottom: 1px solid #bdcdd5;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .suji .screen-tabs [role="tablist"] {
   margin: 0;
@@ -572,7 +605,7 @@ body:has(.suji) {
 .suji .screen-tabs span {
   margin-left: auto;
   font-size: 13px;
-  color: #455c70;
+  color: #496175;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -609,7 +642,7 @@ body:has(.suji) {
   background: #f1f6f8;
   color: #244455;
   border-radius: 5px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   margin-bottom: 8px;
   font-size: 13px;
 }

@@ -497,11 +497,11 @@ export function PatternPrototype({
         時刻表{" "}
         <small>
           {multi
-            ? "セルを右クリックして区間を変更　·　"
+            ? "セルを選ぶか右クリックで運転区間を変更　｜　"
             : cellEditing
               ? "駅の時刻を選んで区間を変更　·　"
               : ""}
-          終着駅のみ着時刻
+          終着駅は着時刻、ほかは発時刻
         </small>
       </h2>
       <div className="scroll timetable" ref={timetable}>
@@ -510,11 +510,12 @@ export function PatternPrototype({
             <tr>
               <th>下り ↓</th>
               {trains.map((t) => (
-                <th
-                  key={t.key}
-                  style={multi ? { borderTop: "3px solid " + color(t.pattern) } : undefined}
-                >
-                  <button aria-pressed={isActive(t)} onClick={() => chooseTrain(t)}>
+                <th key={t.key}>
+                  <button
+                    style={multi ? { borderTop: "4px solid " + color(t.pattern) } : undefined}
+                    aria-pressed={isActive(t)}
+                    onClick={() => chooseTrain(t)}
+                  >
                     {multi && (
                       <span className="col-name">
                         P{t.pattern.id} {t.pattern.kind}
@@ -628,8 +629,12 @@ export function PatternPrototype({
         <h2>
           ダイヤグラム{" "}
           <small>
-            {rowLabel}・全{trains.length}本　
-            {preview ? `太線は P${id} ${title(pattern)}（${count}本）　` : "太線は選択中　"}
+            <span>
+              {rowLabel}・全{trains.length}本
+            </span>
+            <span className="line-key" style={{ color: multi ? color(pattern) : "#006960" }}>
+              {preview ? `P${id} ${title(pattern)}（${count}本）` : "選択中の列車"}
+            </span>
             <span className="key">◆ 個別の変更</span>
           </small>
         </h2>
@@ -661,7 +666,7 @@ export function PatternPrototype({
           {hovered
             ? trainInfo(hovered)
             : preview
-              ? "線にポインターを合わせると列車の区間と時刻を表示します"
+              ? "列車の線にポインターを合わせると、運転区間と時刻を表示します。"
               : trainInfo(train)}
         </div>
       )}
@@ -812,7 +817,7 @@ export function PatternPrototype({
   return (
     <main className="suji" lang="ja">
       <div className="mast">
-        <strong>〽 suji</strong>
+        <strong>suji</strong>
         <h1>
           青葉線　<span>下り</span>
         </h1>
@@ -874,11 +879,7 @@ export function PatternPrototype({
       {individual && (
         <div className="screen-tabs">
           {tabs}
-          <span>
-            {view === "diagram"
-              ? "列車の個別編集は時刻表から"
-              : "セルを選んで1本ずつ運転区間を変更"}
-          </span>
+          {view === "diagram" && <span>列車の個別編集は時刻表から</span>}
         </div>
       )}
       {invalid.map((n) => (

@@ -331,3 +331,15 @@ export const ReadOnlyPreview = meta.story({
     await expect(canvas.getByLabelText("時間軸")).toBeEnabled();
   },
 });
+
+export const SelectedExpress = meta.story({
+  args: { variant: "E", screen: "trains", view: "timetable", sample: "mixed", extended: true },
+  play: async ({ canvas, userEvent }) => {
+    const header = canvas.getByRole("button", { name: /^P2 急行\s*1本目$/ });
+    const stripe = getComputedStyle(header).borderTopColor;
+    await userEvent.click(canvas.getByRole("button", { name: /^P2 急行 1本目 水城 / }));
+    await expect(header).toHaveAttribute("aria-pressed", "true");
+    await expect(header).toHaveStyle({ borderTopColor: stripe, borderTopWidth: "4px" });
+    await expect(canvas.getByText(/セルを選ぶか右クリック/)).toBeVisible();
+  },
+});
