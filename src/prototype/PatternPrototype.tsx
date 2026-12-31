@@ -4,9 +4,10 @@ import { Button } from "../stories/Button";
 import "./pattern.css";
 
 import {
-  stations,
-  bases,
-  initial,
+  samplePatterns,
+  type Sample,
+  shortLine,
+  longLine,
   kinds,
   calculate,
   color,
@@ -16,16 +17,37 @@ import {
 } from "./patterns";
 const variants = ["A", "B", "C", "D"] as const;
 type Variant = (typeof variants)[number];
-const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧", D: "図＋セル操作" };
+export type View = "diagram" | "timetable";
+const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧", D: "タブ切り替え" };
 const clock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
 export function PatternPrototype({
   variant,
+  view: controlledView,
+  onViewChange,
+  extended = false,
+  sample = "normal",
   onSwitch,
 }: {
   variant: Variant;
+  view?: View;
+  onViewChange?: (next: View) => void;
+  extended?: boolean;
+  sample?: Sample;
   onSwitch: (next: Variant) => void;
 }) {
+  const [localView, setLocalView] = useState<View>("diagram");
+  const view = controlledView ?? localView;
+  const [scale, setScale] = useState(1);
+  function switchView(next: View) {
+    setAnchor(null);
+    if (onViewChange) onViewChange(next);
+    else setLocalView(next);
+  }
+  const line = extended ? longLine : shortLine;
+  const { stations, bases } = line;
+  const initial = samplePatterns(line.initial, sample);
+  const last = stations.length - 1;
   const multi = variant === "D";
   const [patterns, setPatterns] = useState(initial);
   const [baseByKind, setBases] = useState(bases);
@@ -69,8 +91,7 @@ export function PatternPrototype({
     };
     reveal(patternList.current, "y");
     reveal(timetable.current, "x");
-    reveal(diagram.current, "x");
-  }, [multi, id, active, patterns.length]);
+  }, [multi, id, active, patterns.length, view, scale]);
   const menuRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; cell: HTMLButtonElement } | null>(
     null,
@@ -89,7 +110,10 @@ export function PatternPrototype({
     const dismissOutside = (event: PointerEvent) => {
       if (!event.composedPath().includes(menu)) close();
     };
+    const position = anchor.cell.getBoundingClientRect();
     const dismissOnScroll = (event: Event) => {
+      const current = anchor.cell.getBoundingClientRect();
+      if (current.top === position.top && current.left === position.left) return;
       if (
         event.target === document ||
         event.target === window ||
@@ -121,7 +145,7 @@ export function PatternPrototype({
         event.ctrlKey ||
         event.metaKey ||
         (event.target instanceof Element &&
-          event.target.closest("input,textarea,select,[contenteditable]"))
+          event.target.closest("input,textarea,select,[contenteditable],[role=tablist]"))
       )
         return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -252,7 +276,7 @@ export function PatternPrototype({
                     ...pattern,
                     kind: next,
                     from: skip.includes(from) ? 0 : from,
-                    to: skip.includes(to) ? 5 : to,
+                    to: skip.includes(to) ? last : to,
                   });
                 }}
               >
@@ -284,7 +308,7 @@ export function PatternPrototype({
             value={to}
             onChange={(e) => setPattern({ ...pattern, to: Number(e.target.value) })}
           >
-            {options(from + 1, 5)}
+            {options(from + 1, last)}
           </select>
         </label>
         <label>
@@ -337,7 +361,7 @@ export function PatternPrototype({
               <span>
                 {pass.includes(i)
                   ? "通過"
-                  : i > 0 && i < 5
+                  : i > 0 && i < last
                     ? numberField(name + "の停車分", stops[i], 0, 30, (v) =>
                         setStops(stops.map((m, j) => (i === j ? v : m))),
                       )
@@ -396,7 +420,21 @@ export function PatternPrototype({
     <section className="edit">
       {info}
       <div className="fields">
-        <b>{stations[station]}</b>
+        {multi && view === "diagram" ? (
+          <select
+            aria-label="個別に変更する駅"
+            value={station}
+            onChange={(e) => pick(Number(e.target.value))}
+          >
+            {stations.map((name, i) => (
+              <option key={name} value={i} disabled={i < from || i > to || pass.includes(i)}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <b>{stations[station]}</b>
+        )}
         {actions.map((action) => (
           <button key={action.label} disabled={action.disabled} onClick={action.run}>
             {action.label}
@@ -437,7 +475,7 @@ export function PatternPrototype({
           終着駅のみ着時刻
         </small>
       </h2>
-      <div className="scroll" ref={timetable}>
+      <div className="scroll timetable" ref={timetable}>
         <table className={multi ? "combined" : undefined}>
           <thead>
             <tr>
@@ -516,122 +554,188 @@ export function PatternPrototype({
       </div>
     </section>
   );
-  const earliest = trains[0].time(trains[0].a);
+  const earliest = Math.min(...trains.map((t) => t.time(t.a)));
   const end = Math.max(...trains.map((t) => t.time(t.b)));
+
   const tick =
-    [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440].find((v) => v * 12 >= end - earliest) ??
-    2880;
+    sample !== "normal" && end - earliest <= 240
+      ? 5
+      : ([1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440].find(
+          (v) => v * 12 >= end - earliest,
+        ) ?? 2880);
   const origin = Math.floor(earliest / tick) * tick;
   const steps = Math.ceil((end - origin) / tick);
   const [availableWidth, setAvailableWidth] = useState(700);
-  const width = Math.max(availableWidth, 700, trains.length * 56 + 130, steps * 52 + 140);
+  useLayoutEffect(() => {
+    const panel = diagram.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(() => {
+      if (panel.clientWidth) setAvailableWidth(panel.clientWidth);
+    });
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [variant, view]);
+  const width = Math.round(
+    Math.max(availableWidth, 700, trains.length * 56 + 130, steps * 56 + 140) * scale,
+  );
   const x = (m: number) => 100 + ((m - origin) * (width - 140)) / (steps * tick);
-  const y = (i: number) => 38 + i * 34;
+  const [spacing, setSpacing] = useState(80);
+  const y = (i: number) => 18 + i * spacing;
+  const height = y(last) + 22;
+  const rowLabel = stations.length + "駅";
+  useLayoutEffect(() => {
+    const panel = diagram.current;
+    if (!panel?.clientHeight) return;
+    const left = x(train.time(Math.max(train.a, Math.min(station, train.b))));
+    if (left < panel.scrollLeft + 90 || left > panel.scrollLeft + panel.clientWidth - 16)
+      panel.scrollLeft = left - panel.clientWidth / 2;
+    const top = y(station);
+    if (top < panel.scrollTop + 12 || top > panel.scrollTop + panel.clientHeight - 48)
+      panel.scrollTop = top - panel.clientHeight / 2;
+  }, [station, spacing, view, id, active, width, variant]);
+
   const graph = (
     <section>
-      <h2>
-        ダイヤグラム{" "}
-        <small>
-          {multi ? "全" + trains.length + "本　太線は選択中　" : "線を選択　"}
-          <span className="key">◆ 個別の変更</span>
-        </small>
-      </h2>
-      <div className="scroll" ref={diagram}>
-        <svg
-          width={width}
-          height="232"
-          ref={(node) => {
-            if (!node?.parentElement) return;
-            const observer = new ResizeObserver(([entry]) =>
-              setAvailableWidth(Math.floor(entry.contentRect.width)),
-            );
-            observer.observe(node.parentElement);
-            return () => observer.disconnect();
-          }}
-        >
+      <div className="graph-heading">
+        <h2>
+          ダイヤグラム{" "}
+          <small>
+            {rowLabel}・全{trains.length}本　太線は選択中　<span className="key">◆ 個別の変更</span>
+          </small>
+        </h2>
+        <label>
+          時間軸
+          <select value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+            {[1, 1.5, 2, 3].map((v) => (
+              <option key={v} value={v}>
+                {v * 100}%
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          駅間の広さ
+          <input
+            type="range"
+            min={48}
+            max={128}
+            step={8}
+            value={spacing}
+            onChange={(e) => setSpacing(e.target.valueAsNumber)}
+          />
+        </label>
+      </div>
+      <div
+        className="scroll diagram"
+        ref={diagram}
+        role="region"
+        aria-label="ダイヤグラム"
+        tabIndex={0}
+      >
+        <div className="timeline" style={{ width }}>
+          <span>下り ↓</span>
           {Array.from({ length: steps + 1 }, (_, i) => origin + i * tick).map((m) => (
-            <g key={m}>
-              <path d={`M${x(m)} 30V218`} stroke="#dae4ec" />
-              <text x={x(m)} y="17" textAnchor="middle">
-                {clock(m)}
-              </text>
-            </g>
+            <time key={m} style={{ left: x(m) }}>
+              {clock(m)}
+            </time>
           ))}
-          {stations.map((name, i) => (
-            <g key={name}>
-              <text x="0" y={y(i) + 5}>
+        </div>
+        <div className="plot" style={{ width, height }}>
+          <div className="station-axis">
+            {stations.map((name, i) => (
+              <span key={name} style={{ top: y(i) }} data-current={station === i}>
                 {name}
-              </text>
-              <path d={`M84 ${y(i)}H${width - 20}`} stroke="#c4d2da" />
-            </g>
-          ))}
-          {[...trains]
-            .sort((a, b) => Number(isActive(a)) - Number(isActive(b)))
-            .map((t) => {
-              const points = [];
-              for (let i = t.a; i <= t.b; i++) {
-                if (i > t.a && i < t.b) points.push([x(t.time(i) - t.base.stops[i]), y(i)]);
-                points.push([x(t.time(i)), y(i)]);
-              }
-              const path = points.join(" ");
-              return (
-                <g
-                  key={t.key}
-                  role="button"
-                  aria-label={
-                    (multi ? "P" + t.pattern.id + " " + t.pattern.kind + " " : "") +
-                    t.n +
-                    "本目の線"
-                  }
-                  aria-pressed={isActive(t)}
-                  tabIndex={0}
-                  onClick={() => chooseTrain(t)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      chooseTrain(t);
+              </span>
+            ))}
+          </div>
+          <svg width={width} height={height}>
+            {Array.from({ length: steps + 1 }, (_, i) => origin + i * tick).map((m) => (
+              <path key={m} d={`M${x(m)} 0V${height}`} stroke="#dae4ec" />
+            ))}
+            {stations.map((name, i) => (
+              <path
+                key={name}
+                d={`M84 ${y(i)}H${width - 20}`}
+                stroke={station === i ? "#79ada7" : "#c4d2da"}
+              />
+            ))}
+            {[...trains]
+              .sort((a, b) => Number(isActive(a)) - Number(isActive(b)))
+              .map((t) => {
+                const points = [];
+                for (let i = t.a; i <= t.b; i++) {
+                  if (i > t.a && i < t.b) points.push([x(t.time(i) - t.base.stops[i]), y(i)]);
+                  points.push([x(t.time(i)), y(i)]);
+                }
+                const path = points.join(" ");
+                return (
+                  <g
+                    key={t.key}
+                    role="button"
+                    aria-label={
+                      (multi ? "P" + t.pattern.id + " " + t.pattern.kind + " " : "") +
+                      t.n +
+                      "本目の線"
                     }
-                  }}
-
-                  color={
-                    multi
-                      ? color(t.pattern)
-                      : t.label
-                        ? "#b84d09"
-                        : isActive(t)
-                          ? "#006960"
-                          : "#7292ab"
-                  }
-                >
-                  <title>
-                    P{t.pattern.id} {title(t.pattern)} {t.n}本目　{clock(t.time(t.a))} →{" "}
-                    {clock(t.time(t.b))}
-                  </title>
-                  <polyline points={path} fill="none" stroke="transparent" strokeWidth="15" />
-                  <polyline
-                    points={path}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeOpacity={multi && t.pattern.id !== id ? 0.65 : 1}
-                    strokeWidth={isActive(t) ? 4 : 2}
-                    strokeDasharray={multi && t.label ? "6 3" : undefined}
-                  />
-                  <circle cx={x(t.time(t.a))} cy={y(t.a)} r="10" fill="currentColor" />
-                  <text x={x(t.time(t.a))} y={y(t.a) + 4} textAnchor="middle" fill="white">
-                    {t.n}
-                  </text>
-                  <rect
-                    x={x(t.time(t.b)) - 4}
-                    y={y(t.b) - 4}
-                    width="8"
-                    height="8"
-                    fill={t.label ? "#a34304" : "currentColor"}
-                    transform={t.label ? `rotate(45 ${x(t.time(t.b))} ${y(t.b)})` : undefined}
-                  />
-                </g>
-              );
-            })}
-        </svg>
+                    aria-pressed={isActive(t)}
+                    tabIndex={0}
+                    onClick={(e) => {
+                      const svg = e.currentTarget.ownerSVGElement;
+                      if (!svg || !e.detail) {
+                        chooseTrain(t);
+                        return;
+                      }
+                      const row = Math.round(
+                        (e.clientY - svg.getBoundingClientRect().top - y(0)) / spacing,
+                      );
+                      chooseTrain(t, Math.max(t.a, Math.min(row, t.b)));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        chooseTrain(t);
+                      }
+                    }}
+                    color={
+                      multi
+                        ? color(t.pattern)
+                        : t.label
+                          ? "#b84d09"
+                          : isActive(t)
+                            ? "#006960"
+                            : "#7292ab"
+                    }
+                  >
+                    <title>
+                      P{t.pattern.id} {title(t.pattern)} {t.n}本目　{clock(t.time(t.a))} →{" "}
+                      {clock(t.time(t.b))}
+                    </title>
+                    <polyline points={path} fill="none" stroke="transparent" strokeWidth="15" />
+                    <polyline
+                      points={path}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeOpacity={multi && t.pattern.id !== id ? 0.65 : 1}
+                      strokeWidth={isActive(t) ? 4 : 2}
+                      strokeDasharray={multi && t.label ? "6 3" : undefined}
+                    />
+                    <circle cx={x(t.time(t.a))} cy={y(t.a)} r="10" fill="currentColor" />
+                    <text x={x(t.time(t.a))} y={y(t.a) + 4} textAnchor="middle" fill="white">
+                      {t.n}
+                    </text>
+                    <rect
+                      x={x(t.time(t.b)) - 4}
+                      y={y(t.b) - 4}
+                      width="8"
+                      height="8"
+                      fill={t.label ? "#a34304" : "currentColor"}
+                      transform={t.label ? `rotate(45 ${x(t.time(t.b))} ${y(t.b)})` : undefined}
+                    />
+                  </g>
+                );
+              })}
+          </svg>
+        </div>
       </div>
     </section>
   );
@@ -642,11 +746,39 @@ export function PatternPrototype({
         <h1>
           青葉線　<span>下り</span>
         </h1>
+        <div className="examples">
+          {(["normal", "local", "mixed"] as const).map((key) => {
+            const label = { normal: "通常", local: "3分間隔・普通", mixed: "3分間隔・混在" }[key];
+            return key === sample ? (
+              <b key={key}>{label}</b>
+            ) : (
+              <a
+                key={key}
+                className="line-link"
+                href={`/prototype/pattern?variant=D&stations=${stations.length}&sample=${key}&view=${view}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {label} ↗
+              </a>
+            );
+          })}
+          <a
+            className="line-link"
+            href={`/prototype/pattern?variant=${variant}&stations=${extended ? 6 : 18}&sample=${sample}&view=${view}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {extended ? "6駅" : "18駅"}の例 ↗
+          </a>
+        </div>
         <small>試作・保存なし</small>
         <Button
           size="small"
           label="初期状態に戻す"
           onClick={() => {
+            setScale(1);
+            setSpacing(80);
             setPatterns(initial);
             setId(1);
             setBases(bases);
@@ -662,7 +794,52 @@ export function PatternPrototype({
           <button onClick={() => edit(n, {})}>変更を破棄</button>
         </p>
       ))}
-      {sidePanel ? (
+      {multi ? (
+        <div className="split workspace">
+          {inputs}
+          <div className="views">
+            <div role="tablist" aria-label="表示切り替え">
+              {(["diagram", "timetable"] as const).map((key) => (
+                <button
+                  key={key}
+                  id={key + "-tab"}
+                  role="tab"
+                  aria-controls={key + "-panel"}
+                  aria-selected={view === key}
+                  tabIndex={view === key ? 0 : -1}
+                  onClick={() => switchView(key)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                    e.preventDefault();
+                    const next = key === "diagram" ? "timetable" : "diagram";
+                    document.getElementById(next + "-tab")?.focus();
+                    switchView(next);
+                  }}
+                >
+                  {key === "diagram" ? "ダイヤグラム" : "時刻表"}
+                </button>
+              ))}
+            </div>
+            {editor}
+            <div
+              id="diagram-panel"
+              role="tabpanel"
+              aria-labelledby="diagram-tab"
+              hidden={view !== "diagram"}
+            >
+              {graph}
+            </div>
+            <div
+              id="timetable-panel"
+              role="tabpanel"
+              aria-labelledby="timetable-tab"
+              hidden={view !== "timetable"}
+            >
+              {table}
+            </div>
+          </div>
+        </div>
+      ) : sidePanel ? (
         <div className="split">
           {inputs}
           <div>

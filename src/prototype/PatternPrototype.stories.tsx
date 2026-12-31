@@ -1,4 +1,4 @@
-import { expect, fn } from "storybook/test";
+import { expect, fn, fireEvent } from "storybook/test";
 import preview from "../../.storybook/preview";
 import { PatternPrototype } from "./PatternPrototype";
 const meta = preview.meta({
@@ -60,6 +60,7 @@ export const InvalidChange = meta.story({
 export const Combined = meta.story({
   args: { variant: "D" },
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
     const field = () => canvas.getByLabelText("桜川までの所要時間");
     await userEvent.click(field());
     await userEvent.keyboard("135{Enter}");
@@ -98,6 +99,7 @@ export const InvalidMinutes = meta.story({
 export const CellMenu = meta.story({
   args: { variant: "D" },
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
     const open = async (name: RegExp) =>
       userEvent.pointer({ keys: "[MouseRight]", target: canvas.getByRole("button", { name }) });
     const item = (name: string) => canvas.getByRole("menuitem", { name });
@@ -137,6 +139,7 @@ export const MixedServices = meta.story({
     const button = (name: RegExp) => canvas.getByRole("button", { name });
     await userEvent.click(button(/^P2 急行 2本目の線/));
     await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(30);
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
     await expect(button(/^P2 急行 2本目 桜川 /)).toHaveTextContent("通過");
     await userEvent.pointer({ keys: "[MouseRight]", target: button(/^P3 特急 1本目 水城 /) });
     await userEvent.click(canvas.getByRole("menuitem", { name: "終着駅にする" }));
@@ -151,6 +154,7 @@ export const MixedServices = meta.story({
 export const SharedRunningTimes = meta.story({
   args: { variant: "D" },
   play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
     const button = (name: RegExp) => canvas.getByRole("button", { name });
     await userEvent.click(button(/^複製$/));
     await expect(button(/^P4 普通 3本目 港みらい /)).toHaveTextContent("07:53");
@@ -165,5 +169,91 @@ export const SharedRunningTimes = meta.story({
     await expect(canvas.getByLabelText("本数")).toHaveValue(1);
     await userEvent.selectOptions(canvas.getByLabelText("基準運転時分"), "特急");
     await expect(button(/^P5 特急 1本目 桜川 /)).toHaveTextContent("通過");
+  },
+});
+
+export const StationSpacing = meta.story({
+  args: { variant: "D" },
+  play: async ({ canvas, userEvent }) => {
+    const field = canvas.getByRole("slider", { name: "駅間の広さ" });
+    const top = (name: string) =>
+      canvas
+        .getAllByText(name)
+        .find((element) => element.closest(".station-axis"))
+        ?.getBoundingClientRect().top;
+    const distance = () => Number(top("港みらい")) - Number(top("青葉台"));
+    await expect(distance()).toBe(400);
+    await fireEvent.change(field, { target: { value: "88" } });
+    await expect(distance()).toBe(440);
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    await expect(
+      canvas.getByRole("button", { name: /^P1 普通 1本目 港みらい / }),
+    ).toHaveTextContent("07:33");
+  },
+});
+export const LongLine = meta.story({
+  args: { variant: "D", extended: true },
+  play: async ({ canvas, userEvent }) => {
+    const panel = canvas.getByRole("region", { name: "ダイヤグラム" });
+    const first = canvas.getAllByText("青葉台").find((element) => panel.contains(element));
+    const last = canvas.getAllByText("山の手").find((element) => panel.contains(element));
+    if (!first || !last) throw new Error("ダイヤグラムの両端の駅名がありません");
+    await expect(last.getBoundingClientRect().top - first.getBoundingClientRect().top).toBe(
+      17 * 80,
+    );
+    const time = canvas.getAllByText("07:00").find((element) => panel.contains(element));
+    if (!time) throw new Error("時間軸がありません");
+    const top = time.getBoundingClientRect().top;
+    panel.scrollTop = 200;
+    await expect(time.getBoundingClientRect().top).toBe(top);
+    panel.scrollTop = 0;
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    await userEvent.click(canvas.getByRole("button", { name: /^P1 普通 1本目 山の手 / }));
+    await userEvent.click(canvas.getByRole("tab", { name: "ダイヤグラム" }));
+    await expect(panel.scrollTop).toBeGreaterThan(0);
+    await expect(time.getBoundingClientRect().top - panel.getBoundingClientRect().top).toBe(3);
+    await expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().bottom,
+    );
+  },
+});
+
+export const ThreeMinuteLocal = meta.story({
+  args: { variant: "D", sample: "local" },
+  play: async ({ canvas, userEvent }) => {
+    const lines = canvas.getAllByRole("button", { name: /本目の線$/ });
+    await expect(lines).toHaveLength(20);
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    await expect(canvas.getByRole("button", { name: /^P1 普通 20本目 青葉台 / })).toHaveTextContent(
+      "07:57",
+    );
+    await userEvent.click(canvas.getByRole("tab", { name: "ダイヤグラム" }));
+    await userEvent.click(canvas.getByRole("button", { name: "P1 普通 11本目の線" }));
+    await expect(canvas.getByRole("button", { name: "P1 普通 11本目の線" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  },
+});
+export const ThreeMinuteMixed = meta.story({
+  args: { variant: "D", sample: "mixed", extended: true },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: "時刻表" }));
+    const departures = canvas.getAllByRole("button", { name: /本目 青葉台 / });
+    await expect(departures).toHaveLength(20);
+    for (const [i, cell] of departures.entries())
+      await expect(cell).toHaveTextContent("07:" + String(i * 3).padStart(2, "0"));
+    await userEvent.click(canvas.getByRole("tab", { name: "ダイヤグラム" }));
+    const lines = canvas.getAllByRole("button", { name: /本目の線$/ });
+    const separation = () => {
+      const left = lines
+        .map((line) => line.querySelector("circle")?.getBoundingClientRect().left ?? 0)
+        .sort((a, b) => a - b);
+      return Math.min(...left.slice(1).map((x, i) => x - left[i]));
+    };
+    await expect(separation()).toBeGreaterThan(30);
+    const before = separation();
+    await userEvent.selectOptions(canvas.getByLabelText("時間軸"), "200%");
+    await expect(separation()).toBeGreaterThan(before * 1.9);
   },
 });

@@ -6,6 +6,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
+    "test:prototype-route": "node src/prototype/route-check.mjs",
     "check": "vp check",
     "format": "vp fmt",
     "test": "vp test",
