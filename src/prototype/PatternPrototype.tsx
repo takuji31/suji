@@ -3,14 +3,22 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../stories/Button";
 import "./pattern.css";
 
-const stations = ["青葉台", "桜川", "中央公園", "水城", "浜町", "港みらい"];
+import {
+  stations,
+  bases,
+  initial,
+  kinds,
+  calculate,
+  color,
+  title,
+  type Change,
+  type Pattern,
+} from "./patterns";
 const variants = ["A", "B", "C", "D"] as const;
 type Variant = (typeof variants)[number];
 const titles = { A: "ダイヤグラム", B: "時刻表", C: "列車一覧", D: "図＋セル操作" };
-type Change = { from?: number; to?: number };
 const clock = (minutes: number) =>
   [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
-const initial = { from: 0, to: 5, start: 420, interval: 10, count: 8 };
 export function PatternPrototype({
   variant,
   onSwitch,
@@ -18,16 +26,51 @@ export function PatternPrototype({
   variant: Variant;
   onSwitch: (next: Variant) => void;
 }) {
-  const [pattern, setPattern] = useState(initial);
-  const { from, to, start, interval, count } = pattern;
-  const [runs, setRuns] = useState([0, 6, 4, 7, 5, 6]);
-  const [stops, setStops] = useState([0, 1, 2, 1, 1, 0]);
-  const [changes, setChanges] = useState<Record<number, Change>>({ 3: { to: 3 } });
+  const multi = variant === "D";
+  const [patterns, setPatterns] = useState(initial);
+  const [baseByKind, setBases] = useState(bases);
+  const [id, setId] = useState(1);
+  const index = patterns.findIndex((p) => p.id === id);
+  const pattern = patterns[index];
+  const { from, to, start, interval, count, changes, kind } = pattern;
+  const base = baseByKind[kind];
+  const { runs, stops, pass } = base;
+  function setPattern(next: Pattern) {
+    setPatterns((current) => current.map((p) => (p.id === next.id ? next : p)));
+  }
+  function setRuns(values: number[]) {
+    setBases({ ...baseByKind, [kind]: { ...base, runs: values } });
+  }
+  function setStops(values: number[]) {
+    setBases({ ...baseByKind, [kind]: { ...base, stops: values } });
+  }
   const [selected, select] = useState(3);
   const [station, pick] = useState(3);
   const sidePanel = variant === "A" || variant === "D";
   const cellEditing = variant === "B" || variant === "D";
   const active = Math.min(selected, count);
+  const patternList = useRef<HTMLDivElement>(null);
+  const diagram = useRef<HTMLDivElement>(null);
+  const timetable = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!multi) return;
+    const reveal = (container: HTMLDivElement | null, axis: "x" | "y") => {
+      const current = container?.querySelector(
+        "button[aria-pressed=true], g[aria-pressed=true] circle",
+      );
+      if (!container || !current) return;
+      const outer = container.getBoundingClientRect(),
+        inner = current.getBoundingClientRect();
+      if (axis === "x") {
+        if (inner.left < outer.left + 80 || inner.right > outer.right)
+          container.scrollLeft += inner.left - outer.left - container.clientWidth / 2;
+      } else if (inner.top < outer.top || inner.bottom > outer.bottom)
+        container.scrollTop += inner.top - outer.top;
+    };
+    reveal(patternList.current, "y");
+    reveal(timetable.current, "x");
+    reveal(diagram.current, "x");
+  }, [multi, id, active, patterns.length]);
   const menuRef = useRef<HTMLDivElement>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; cell: HTMLButtonElement } | null>(
     null,
@@ -46,13 +89,21 @@ export function PatternPrototype({
     const dismissOutside = (event: PointerEvent) => {
       if (!event.composedPath().includes(menu)) close();
     };
+    const dismissOnScroll = (event: Event) => {
+      if (
+        event.target === document ||
+        event.target === window ||
+        (event.target instanceof Element && event.target.contains(anchor.cell))
+      )
+        close();
+    };
     document.addEventListener("pointerdown", dismissOutside, true);
     window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", dismissOnScroll, true);
     return () => {
       document.removeEventListener("pointerdown", dismissOutside, true);
       window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", dismissOnScroll, true);
     };
   }, [anchor]);
   function closeMenu() {
@@ -81,29 +132,34 @@ export function PatternPrototype({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const offsets = [0];
-  for (let i = 1; i < stations.length; i++) offsets.push(offsets[i - 1] + runs[i] + stops[i]);
-  function resolve(n: number) {
-    const change = changes[n];
-    const first = change?.from ?? from,
-      last = change?.to ?? to;
-    const invalid = n > count || first < from || last > to || first >= last;
-    const a = invalid ? from : first,
-      b = invalid ? to : last;
-    const departure = (i: number) => start + (n - 1) * interval + offsets[i] - offsets[from];
-    const time = (i: number) => departure(i) - (i === b ? stops[i] : 0);
-    const label = [a > from ? "途中始発" : "", b < to ? "途中打ち切り" : ""]
-      .filter(Boolean)
-      .join("・");
-    return { n, a, b, time, label, invalid };
+  const schedules = patterns.map((p) => calculate(p, baseByKind[p.kind]));
+  const { invalid, trains: ownTrains } = schedules[index];
+  const train = ownTrains[active - 1];
+  const trains = multi
+    ? schedules.flatMap((s) => s.trains).sort((a, b) => a.time(a.a) - b.time(b.a))
+    : ownTrains;
+  type Train = typeof train;
+  function isActive(t: Train) {
+    return t.pattern.id === id && active === t.n;
   }
-  const trains = Array.from({ length: count }, (_, i) => resolve(i + 1));
-  const train = resolve(active);
+  function chooseTrain(t: Train, i?: number) {
+    setId(t.pattern.id);
+    choose(t.n, i ?? t.a);
+  }
+  function addPattern(copy: boolean) {
+    const nextId = patterns[patterns.length - 1].id + 1;
+    const next: Pattern = copy
+      ? { ...pattern, id: nextId, name: pattern.name + " 複製", changes: {} }
+      : { ...initial[0], id: nextId, name: "新規" + nextId, start: 480, count: 1, changes: {} };
+    setPatterns([...patterns, next]);
+    setId(nextId);
+    choose(1, next.from);
+  }
   function edit(n: number, change: Change) {
     const next = { ...changes };
     if (change.from === undefined && change.to === undefined) delete next[n];
     else next[n] = change;
-    setChanges(next);
+    setPattern({ ...pattern, changes: next });
   }
   function setRange(a: number, b: number) {
     edit(active, { from: a === from ? undefined : a, to: b === to ? undefined : b });
@@ -114,7 +170,7 @@ export function PatternPrototype({
   }
   function options(min: number, max: number) {
     return stations.map((name, i) =>
-      i >= min && i <= max ? (
+      i >= min && i <= max && !pass.includes(i) ? (
         <option key={name} value={i}>
           {name}
         </option>
@@ -149,9 +205,69 @@ export function PatternPrototype({
   }
   const inputs = (
     <section className="patterns">
-      <h2>
-        パターン <small>全列車</small>
-      </h2>
+      {multi ? (
+        <>
+          <div className="pattern-heading">
+            <h2>パターン</h2>
+            <button onClick={() => addPattern(false)}>＋ 追加</button>
+            <button onClick={() => addPattern(true)}>複製</button>
+          </div>
+          <div className="pattern-list" ref={patternList}>
+            {patterns.map((p, i) => (
+              <button
+                key={p.id}
+                aria-pressed={id === p.id}
+                onClick={() => {
+                  setId(p.id);
+                  choose(1, p.from);
+                }}
+              >
+                <span style={{ borderColor: color(p) }}>
+                  P{p.id}　{title(p)}
+                </span>
+                <span>
+                  {clock(p.start)}発 · {p.interval}分間隔 · {p.count}本
+                  {schedules[i].invalid.length > 0 && <em>無効あり</em>}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="fields identity">
+            <label>
+              パターン名
+              <input
+                value={pattern.name}
+                onChange={(e) => setPattern({ ...pattern, name: e.target.value })}
+              />
+            </label>
+            <label>
+              基準運転時分
+              <select
+                value={kind}
+                onChange={(e) => {
+                  const next = kinds.find((k) => k === e.target.value);
+                  if (!next) return;
+                  const skip = baseByKind[next].pass;
+                  setPattern({
+                    ...pattern,
+                    kind: next,
+                    from: skip.includes(from) ? 0 : from,
+                    to: skip.includes(to) ? 5 : to,
+                  });
+                }}
+              >
+                {kinds.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </>
+      ) : (
+        <h2>
+          パターン <small>{title(pattern)}</small>
+        </h2>
+      )}
       <div className="fields">
         <label>
           始発駅
@@ -191,8 +307,11 @@ export function PatternPrototype({
           本数{numberField("本数", count, 1, 40, (n) => setPattern({ ...pattern, count: n }))}
         </label>
       </div>
-      <details open={sidePanel}>
-        <summary>基準運転時分　普通・下り</summary>
+      <details key={kind} open={sidePanel}>
+        <summary>基準運転時分　{kind}・下り</summary>
+        <div className="shared">
+          {kind}の{patterns.filter((p) => p.kind === kind).length}パターンに反映
+        </div>
         <div className="base">
           <b>駅</b>
           <b>前駅から</b>
@@ -210,17 +329,19 @@ export function PatternPrototype({
                     onCommit={(v) => setRuns(runs.map((m, j) => (i === j ? v : m)))}
                   />
                 ) : (
-                  numberField(name + "までの分", runs[i], 1, 60, (v) =>
+                  numberField(name + "までの分", runs[i], 1, 5999, (v) =>
                     setRuns(runs.map((m, j) => (i === j ? v : m))),
                   )
                 )}
               </span>
               <span>
-                {i > 0 && i < 5
-                  ? numberField(name + "の停車分", stops[i], 0, 30, (v) =>
-                      setStops(stops.map((m, j) => (i === j ? v : m))),
-                    )
-                  : "—"}
+                {pass.includes(i)
+                  ? "通過"
+                  : i > 0 && i < 5
+                    ? numberField(name + "の停車分", stops[i], 0, 30, (v) =>
+                        setStops(stops.map((m, j) => (i === j ? v : m))),
+                      )
+                    : "—"}
               </span>
             </div>
           ))}
@@ -240,6 +361,11 @@ export function PatternPrototype({
   );
   const info = (
     <h2>
+      {multi && (
+        <>
+          P{id} {kind}　
+        </>
+      )}
       {active}本目{" "}
       <small>
         {clock(train.time(train.a))} {stations[train.a]} → {stations[train.b]}{" "}
@@ -255,12 +381,13 @@ export function PatternPrototype({
   const actions = [
     {
       label: "始発駅にする",
-      disabled: station < from || station >= train.b || station === train.a,
+      disabled:
+        pass.includes(station) || station < from || station >= train.b || station === train.a,
       run: () => setRange(station, train.b),
     },
     {
       label: "終着駅にする",
-      disabled: station > to || station <= train.a || station === train.b,
+      disabled: pass.includes(station) || station > to || station <= train.a || station === train.b,
       run: () => setRange(train.a, station),
     },
     { label: "パターンに戻す", disabled: !changes[active], run: () => edit(active, {}) },
@@ -310,14 +437,22 @@ export function PatternPrototype({
           終着駅のみ着時刻
         </small>
       </h2>
-      <div className="scroll">
-        <table>
+      <div className="scroll" ref={timetable}>
+        <table className={multi ? "combined" : undefined}>
           <thead>
             <tr>
               <th>下り ↓</th>
               {trains.map((t) => (
-                <th key={t.n}>
-                  <button aria-pressed={t.n === active} onClick={() => choose(t.n)}>
+                <th
+                  key={t.key}
+                  style={multi ? { borderTop: "3px solid " + color(t.pattern) } : undefined}
+                >
+                  <button aria-pressed={isActive(t)} onClick={() => chooseTrain(t)}>
+                    {multi && (
+                      <span className="col-name">
+                        P{t.pattern.id} {t.pattern.kind}
+                      </span>
+                    )}
                     {t.n}本目{t.label && <em>変更</em>}
                   </button>
                 </th>
@@ -329,14 +464,20 @@ export function PatternPrototype({
               <tr key={name}>
                 <th>{name}</th>
                 {trains.map((t) => (
-                  <td key={t.n} data-column={active === t.n}>
+                  <td key={t.key} data-pattern={t.pattern.id === id} data-column={isActive(t)}>
                     <button
-                      disabled={i < from || i > to}
+                      disabled={i < t.pattern.from || i > t.pattern.to || t.base.pass.includes(i)}
                       aria-haspopup={variant === "D" ? "menu" : undefined}
                       onContextMenu={(e) => {
-                        if (variant !== "D" || i < from || i > to) return;
+                        if (
+                          variant !== "D" ||
+                          i < t.pattern.from ||
+                          i > t.pattern.to ||
+                          t.base.pass.includes(i)
+                        )
+                          return;
                         e.preventDefault();
-                        choose(t.n, i);
+                        chooseTrain(t, i);
                         const cell = e.currentTarget;
                         const rect = cell.getBoundingClientRect();
                         const keyboard = e.clientX === 0 && e.clientY === 0;
@@ -346,14 +487,23 @@ export function PatternPrototype({
                           y: keyboard ? rect.bottom : e.clientY,
                         });
                       }}
-                      data-focus={cellEditing && station === i && active === t.n}
-                      onClick={() => choose(t.n, i)}
+                      data-focus={cellEditing && station === i && isActive(t)}
+                      onClick={() => chooseTrain(t, i)}
                     >
                       <span className="cell-name">
+                        {multi && (
+                          <>
+                            P{t.pattern.id} {t.pattern.kind}{" "}
+                          </>
+                        )}
                         {t.n}本目 {name}{" "}
                       </span>
-                      {i < t.a || i > t.b ? "—" : clock(t.time(i))}
-                      {((i === t.a && i > from) || (i === t.b && i < to)) && (
+                      {i < t.a || i > t.b
+                        ? "—"
+                        : t.base.pass.includes(i)
+                          ? "通過"
+                          : clock(t.time(i))}
+                      {((i === t.a && i > t.pattern.from) || (i === t.b && i < t.pattern.to)) && (
                         <em>{i === t.a ? "始" : "終"}</em>
                       )}
                     </button>
@@ -366,13 +516,15 @@ export function PatternPrototype({
       </div>
     </section>
   );
-  const end = start + (count - 1) * interval + offsets[to] - offsets[from];
+  const earliest = trains[0].time(trains[0].a);
+  const end = Math.max(...trains.map((t) => t.time(t.b)));
   const tick =
-    [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440].find((v) => v * 12 >= end - start) ?? 2880;
-  const origin = Math.floor(start / tick) * tick;
+    [1, 2, 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440].find((v) => v * 12 >= end - earliest) ??
+    2880;
+  const origin = Math.floor(earliest / tick) * tick;
   const steps = Math.ceil((end - origin) / tick);
   const [availableWidth, setAvailableWidth] = useState(700);
-  const width = Math.max(availableWidth, 700, count * 72 + 130, steps * 52 + 140);
+  const width = Math.max(availableWidth, 700, trains.length * 56 + 130, steps * 52 + 140);
   const x = (m: number) => 100 + ((m - origin) * (width - 140)) / (steps * tick);
   const y = (i: number) => 38 + i * 34;
   const graph = (
@@ -380,10 +532,11 @@ export function PatternPrototype({
       <h2>
         ダイヤグラム{" "}
         <small>
-          線を選択　<span className="key">◆ 個別の変更</span>
+          {multi ? "全" + trains.length + "本　太線は選択中　" : "線を選択　"}
+          <span className="key">◆ 個別の変更</span>
         </small>
       </h2>
-      <div className="scroll">
+      <div className="scroll" ref={diagram}>
         <svg
           width={width}
           height="232"
@@ -412,58 +565,76 @@ export function PatternPrototype({
               <path d={`M84 ${y(i)}H${width - 20}`} stroke="#c4d2da" />
             </g>
           ))}
-          {trains.map((t) => {
-            const points = [];
-            for (let i = t.a; i <= t.b; i++) {
-              if (i > t.a && i < t.b) points.push([x(t.time(i) - stops[i]), y(i)]);
-              points.push([x(t.time(i)), y(i)]);
-            }
-            const path = points.join(" ");
-            return (
-              <g
-                key={t.n}
-                role="button"
-                aria-label={t.n + "本目の線"}
-                aria-pressed={active === t.n}
-                tabIndex={0}
-                onClick={() => choose(t.n)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    choose(t.n);
+          {[...trains]
+            .sort((a, b) => Number(isActive(a)) - Number(isActive(b)))
+            .map((t) => {
+              const points = [];
+              for (let i = t.a; i <= t.b; i++) {
+                if (i > t.a && i < t.b) points.push([x(t.time(i) - t.base.stops[i]), y(i)]);
+                points.push([x(t.time(i)), y(i)]);
+              }
+              const path = points.join(" ");
+              return (
+                <g
+                  key={t.key}
+                  role="button"
+                  aria-label={
+                    (multi ? "P" + t.pattern.id + " " + t.pattern.kind + " " : "") +
+                    t.n +
+                    "本目の線"
                   }
-                }}
-                color={t.label ? "#b84d09" : active === t.n ? "#006960" : "#7292ab"}
-              >
-                <polyline points={path} fill="none" stroke="transparent" strokeWidth="15" />
-                <polyline
-                  points={path}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={active === t.n ? 4 : 2}
-                />
-                <circle cx={x(t.time(t.a))} cy={y(t.a)} r="10" fill="currentColor" />
-                <text x={x(t.time(t.a))} y={y(t.a) + 4} textAnchor="middle" fill="white">
-                  {t.n}
-                </text>
-                <rect
-                  x={x(t.time(t.b)) - 4}
-                  y={y(t.b) - 4}
-                  width="8"
-                  height="8"
-                  fill="currentColor"
-                  transform={t.label ? `rotate(45 ${x(t.time(t.b))} ${y(t.b)})` : undefined}
-                />
-              </g>
-            );
-          })}
+                  aria-pressed={isActive(t)}
+                  tabIndex={0}
+                  onClick={() => chooseTrain(t)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      chooseTrain(t);
+                    }
+                  }}
+
+                  color={
+                    multi
+                      ? color(t.pattern)
+                      : t.label
+                        ? "#b84d09"
+                        : isActive(t)
+                          ? "#006960"
+                          : "#7292ab"
+                  }
+                >
+                  <title>
+                    P{t.pattern.id} {title(t.pattern)} {t.n}本目　{clock(t.time(t.a))} →{" "}
+                    {clock(t.time(t.b))}
+                  </title>
+                  <polyline points={path} fill="none" stroke="transparent" strokeWidth="15" />
+                  <polyline
+                    points={path}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeOpacity={multi && t.pattern.id !== id ? 0.65 : 1}
+                    strokeWidth={isActive(t) ? 4 : 2}
+                    strokeDasharray={multi && t.label ? "6 3" : undefined}
+                  />
+                  <circle cx={x(t.time(t.a))} cy={y(t.a)} r="10" fill="currentColor" />
+                  <text x={x(t.time(t.a))} y={y(t.a) + 4} textAnchor="middle" fill="white">
+                    {t.n}
+                  </text>
+                  <rect
+                    x={x(t.time(t.b)) - 4}
+                    y={y(t.b) - 4}
+                    width="8"
+                    height="8"
+                    fill={t.label ? "#a34304" : "currentColor"}
+                    transform={t.label ? `rotate(45 ${x(t.time(t.b))} ${y(t.b)})` : undefined}
+                  />
+                </g>
+              );
+            })}
         </svg>
       </div>
     </section>
   );
-  const invalid = Object.keys(changes)
-    .map(Number)
-    .filter((n) => resolve(n).invalid);
   return (
     <main className="suji" lang="ja">
       <div className="mast">
@@ -476,17 +647,17 @@ export function PatternPrototype({
           size="small"
           label="初期状態に戻す"
           onClick={() => {
-            setPattern(initial);
-            setRuns([0, 6, 4, 7, 5, 6]);
-            setStops([0, 1, 2, 1, 1, 0]);
-            setChanges({ 3: { to: 3 } });
+            setPatterns(initial);
+            setId(1);
+            setBases(bases);
             choose(3, 3);
           }}
         />
       </div>
       {invalid.map((n) => (
         <p role="alert" key={n}>
-          無効な変更　{n}本目 {stations[changes[n].from ?? from]} → {stations[changes[n].to ?? to]}
+          無効な変更　{n}本目 {stations[changes[n]?.from ?? from]} →{" "}
+          {stations[changes[n]?.to ?? to]}
           　区間・本数を戻すと再び反映されます。{" "}
           <button onClick={() => edit(n, {})}>変更を破棄</button>
         </p>
@@ -517,7 +688,7 @@ export function PatternPrototype({
               </h2>
               <div className="list">
                 {trains.map((t) => (
-                  <button key={t.n} aria-pressed={active === t.n} onClick={() => choose(t.n)}>
+                  <button key={t.key} aria-pressed={isActive(t)} onClick={() => chooseTrain(t)}>
                     {t.n}本目　{clock(t.time(t.a))}　{stations[t.a]} → {stations[t.b]}
                     {t.label && <em>{t.label}</em>}
                   </button>
@@ -539,7 +710,7 @@ export function PatternPrototype({
           popover="manual"
           role="menu"
           tabIndex={-1}
-          aria-label={active + "本目 " + stations[station]}
+          aria-label={"P" + id + " " + kind + " " + active + "本目 " + stations[station]}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.preventDefault();
@@ -561,7 +732,7 @@ export function PatternPrototype({
           }}
         >
           <div>
-            {active}本目　{stations[station]}
+            P{id} {kind}　{active}本目　{stations[station]}
           </div>
           {actions.map((action) => (
             <button

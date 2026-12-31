@@ -64,21 +64,25 @@ export const Combined = meta.story({
     await userEvent.click(field());
     await userEvent.keyboard("135{Enter}");
     await expect(field()).toHaveValue("1:35");
-    await expect(canvas.getByRole("button", { name: /^1本目 桜川 / })).toHaveTextContent("08:36");
-    await userEvent.click(canvas.getByRole("button", { name: /^1本目 桜川 / }));
-    await userEvent.click(canvas.getByText("始発駅にする"));
-    await expect(canvas.getByRole("button", { name: /^1本目 青葉台 / })).toHaveTextContent("—");
-    await userEvent.click(canvas.getByRole("button", { name: /^1本目 中央公園 / }));
-    await userEvent.click(canvas.getByText("終着駅にする"));
-    await expect(canvas.getByRole("button", { name: /^1本目 中央公園 / })).toHaveTextContent(
-      "08:40終",
+    await expect(canvas.getByRole("button", { name: /^P1 普通 1本目 桜川 / })).toHaveTextContent(
+      "08:36",
     );
+    await userEvent.click(canvas.getByRole("button", { name: /^P1 普通 1本目 桜川 / }));
+    await userEvent.click(canvas.getByText("始発駅にする"));
+    await expect(canvas.getByRole("button", { name: /^P1 普通 1本目 青葉台 / })).toHaveTextContent(
+      "—",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: /^P1 普通 1本目 中央公園 / }));
+    await userEvent.click(canvas.getByText("終着駅にする"));
+    await expect(
+      canvas.getByRole("button", { name: /^P1 普通 1本目 中央公園 / }),
+    ).toHaveTextContent("08:40終");
     await userEvent.click(field());
     await userEvent.keyboard("5{Tab}");
     await expect(field()).toHaveValue("0:05");
-    await expect(canvas.getByRole("button", { name: /^1本目 中央公園 / })).toHaveTextContent(
-      "07:10終",
-    );
+    await expect(
+      canvas.getByRole("button", { name: /^P1 普通 1本目 中央公園 / }),
+    ).toHaveTextContent("07:10終");
   },
 });
 export const InvalidMinutes = meta.story({
@@ -97,31 +101,69 @@ export const CellMenu = meta.story({
     const open = async (name: RegExp) =>
       userEvent.pointer({ keys: "[MouseRight]", target: canvas.getByRole("button", { name }) });
     const item = (name: string) => canvas.getByRole("menuitem", { name });
-    await open(/^4本目 中央公園 /);
-    await expect(canvas.getByRole("menu", { name: "4本目 中央公園" })).toBeVisible();
+    await open(/^P1 普通 4本目 中央公園 /);
+    await expect(canvas.getByRole("menu", { name: "P1 普通 4本目 中央公園" })).toBeVisible();
     await userEvent.click(item("終着駅にする"));
     await expect(canvas.queryByRole("menu")).toBeNull();
-    await expect(canvas.getByRole("button", { name: /^4本目 中央公園 / })).toHaveTextContent(
-      "07:41終",
-    );
-    await open(/^4本目 桜川 /);
+    await expect(
+      canvas.getByRole("button", { name: /^P1 普通 4本目 中央公園 / }),
+    ).toHaveTextContent("07:41終");
+    await open(/^P1 普通 4本目 桜川 /);
     await userEvent.click(item("始発駅にする"));
-    await expect(canvas.getByRole("button", { name: /^4本目 桜川 / })).toHaveTextContent("07:37始");
-    await open(/^4本目 中央公園 /);
+    await expect(canvas.getByRole("button", { name: /^P1 普通 4本目 桜川 / })).toHaveTextContent(
+      "07:37始",
+    );
+    await open(/^P1 普通 4本目 中央公園 /);
     await expect(item("始発駅にする")).toBeDisabled();
     await userEvent.click(item("パターンに戻す"));
-    await expect(canvas.getByRole("button", { name: /^4本目 港みらい / })).toHaveTextContent(
-      "08:03",
-    );
-    await open(/^3本目 水城 /);
+    await expect(
+      canvas.getByRole("button", { name: /^P1 普通 4本目 港みらい / }),
+    ).toHaveTextContent("08:03");
+    await open(/^P1 普通 3本目 水城 /);
     await userEvent.keyboard("{Escape}");
     await expect(canvas.queryByRole("menu")).toBeNull();
-    await open(/^4本目 中央公園 /);
-    await open(/^3本目 桜川 /);
-    await expect(canvas.getByRole("menu", { name: "3本目 桜川" })).toBeVisible();
+    await open(/^P1 普通 4本目 中央公園 /);
+    await open(/^P1 普通 3本目 桜川 /);
+    await expect(canvas.getByRole("menu", { name: "P1 普通 3本目 桜川" })).toBeVisible();
     await expect(item("パターンに戻す")).toBeEnabled();
     await userEvent.click(canvas.getByRole("heading", { name: /時刻表/ }));
     await expect(canvas.queryByRole("menu")).toBeNull();
-    await open(/^3本目 桜川 /);
+    await open(/^P1 普通 3本目 桜川 /);
+  },
+});
+export const MixedServices = meta.story({
+  args: { variant: "D" },
+  play: async ({ canvas, userEvent }) => {
+    const button = (name: RegExp) => canvas.getByRole("button", { name });
+    await userEvent.click(button(/^P2 急行 2本目の線/));
+    await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(30);
+    await expect(button(/^P2 急行 2本目 桜川 /)).toHaveTextContent("通過");
+    await userEvent.pointer({ keys: "[MouseRight]", target: button(/^P3 特急 1本目 水城 /) });
+    await userEvent.click(canvas.getByRole("menuitem", { name: "終着駅にする" }));
+    await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(60);
+    await expect(button(/^P3 特急 1本目 水城 /)).toHaveTextContent("07:27終");
+    await expect(button(/^P2 急行 1本目 港みらい /)).toHaveTextContent("07:30");
+    await expect(button(/^P1 普通 1本目 港みらい /)).toHaveTextContent("07:33");
+    await userEvent.click(button(/^P1 普通 1本目 桜川 /));
+    await expect(canvas.getByLabelText("間隔（分）")).toHaveValue(10);
+  },
+});
+export const SharedRunningTimes = meta.story({
+  args: { variant: "D" },
+  play: async ({ canvas, userEvent }) => {
+    const button = (name: RegExp) => canvas.getByRole("button", { name });
+    await userEvent.click(button(/^複製$/));
+    await expect(button(/^P4 普通 3本目 港みらい /)).toHaveTextContent("07:53");
+    await expect(button(/^P1 普通 3本目 港みらい /)).toHaveTextContent("—");
+    await userEvent.clear(canvas.getByLabelText("間隔（分）"));
+    await userEvent.type(canvas.getByLabelText("間隔（分）"), "15{Enter}");
+    await userEvent.click(canvas.getByLabelText("桜川までの所要時間"));
+    await userEvent.keyboard("8{Enter}");
+    await expect(button(/^P4 普通 2本目 桜川 /)).toHaveTextContent("07:24");
+    await expect(button(/^P1 普通 2本目 桜川 /)).toHaveTextContent("07:19");
+    await userEvent.click(button(/追加/));
+    await expect(canvas.getByLabelText("本数")).toHaveValue(1);
+    await userEvent.selectOptions(canvas.getByLabelText("基準運転時分"), "特急");
+    await expect(button(/^P5 特急 1本目 桜川 /)).toHaveTextContent("通過");
   },
 });
