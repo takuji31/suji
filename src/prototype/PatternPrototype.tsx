@@ -1,5 +1,5 @@
 // /prototype/pattern?variant=A|B|C|D で、どこから1本を選ぶと区間を変えやすいかを比べる。
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../stories/Button";
 import "./pattern.css";
 
@@ -28,7 +28,39 @@ export function PatternPrototype({
   const sidePanel = variant === "A" || variant === "D";
   const cellEditing = variant === "B" || variant === "D";
   const active = Math.min(selected, count);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; cell: HTMLButtonElement } | null>(
+    null,
+  );
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!anchor || !menu) return;
+    menu.showPopover();
+    menu.style.left =
+      Math.max(4, Math.min(anchor.x, window.innerWidth - menu.offsetWidth - 4)) + "px";
+    menu.style.top =
+      Math.max(4, Math.min(anchor.y, window.innerHeight - menu.offsetHeight - 4)) + "px";
+    const first = menu.querySelector<HTMLButtonElement>("button:enabled");
+    (first ?? menu).focus({ preventScroll: true });
+    const close = () => setAnchor(null);
+    const dismissOutside = (event: PointerEvent) => {
+      if (!event.composedPath().includes(menu)) close();
+    };
+    document.addEventListener("pointerdown", dismissOutside, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [anchor]);
+  function closeMenu() {
+    anchor?.cell.focus({ preventScroll: true });
+    setAnchor(null);
+  }
   function cycle(step: number) {
+    setAnchor(null);
     onSwitch(variants[(variants.indexOf(variant) + step + variants.length) % variants.length]);
   }
   useEffect(() => {
@@ -220,24 +252,29 @@ export function PatternPrototype({
       パターンに戻す
     </button>
   );
+  const actions = [
+    {
+      label: "ここから始発",
+      disabled: station < from || station >= train.b || station === train.a,
+      run: () => setRange(station, train.b),
+    },
+    {
+      label: "ここで打ち切り",
+      disabled: station > to || station <= train.a || station === train.b,
+      run: () => setRange(train.a, station),
+    },
+    { label: "パターンに戻す", disabled: !changes[active], run: () => edit(active, {}) },
+  ];
   const editor = cellEditing ? (
     <section className="edit">
       {info}
       <div className="fields">
         <b>{stations[station]}</b>
-        <button
-          disabled={station < from || station >= train.b}
-          onClick={() => setRange(station, train.b)}
-        >
-          ここから始発
-        </button>
-        <button
-          disabled={station > to || station <= train.a}
-          onClick={() => setRange(train.a, station)}
-        >
-          ここで打ち切り
-        </button>
-        {undo}
+        {actions.map((action) => (
+          <button key={action.label} disabled={action.disabled} onClick={action.run}>
+            {action.label}
+          </button>
+        ))}
       </div>
     </section>
   ) : (
@@ -263,7 +300,15 @@ export function PatternPrototype({
   const table = (
     <section>
       <h2>
-        時刻表 <small>{cellEditing ? "駅の時刻を選んで区間を変更　·　" : ""}終着駅のみ着時刻</small>
+        時刻表{" "}
+        <small>
+          {variant === "D"
+            ? "セルを右クリックして区間を変更　·　"
+            : cellEditing
+              ? "駅の時刻を選んで区間を変更　·　"
+              : ""}
+          終着駅のみ着時刻
+        </small>
       </h2>
       <div className="scroll">
         <table>
@@ -287,7 +332,20 @@ export function PatternPrototype({
                   <td key={t.n} data-column={active === t.n}>
                     <button
                       disabled={i < from || i > to}
-
+                      aria-haspopup={variant === "D" ? "menu" : undefined}
+                      onContextMenu={(e) => {
+                        if (variant !== "D" || i < from || i > to) return;
+                        e.preventDefault();
+                        choose(t.n, i);
+                        const cell = e.currentTarget;
+                        const rect = cell.getBoundingClientRect();
+                        const keyboard = e.clientX === 0 && e.clientY === 0;
+                        setAnchor({
+                          cell,
+                          x: keyboard ? rect.left : e.clientX,
+                          y: keyboard ? rect.bottom : e.clientY,
+                        });
+                      }}
                       data-focus={cellEditing && station === i && active === t.n}
                       onClick={() => choose(t.n, i)}
                     >
@@ -473,6 +531,53 @@ export function PatternPrototype({
             </div>
           </div>
         </>
+      )}
+      {variant === "D" && anchor && (
+        <div
+          className="cell-menu"
+          ref={menuRef}
+          popover="manual"
+          role="menu"
+          tabIndex={-1}
+          aria-label={active + "本目 " + stations[station]}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              closeMenu();
+              return;
+            }
+            if (e.key === "Tab") {
+              setAnchor(null);
+              return;
+            }
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            const items = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"),
+            );
+            if (!items.length) return;
+            const index = items.findIndex((item) => item === document.activeElement);
+            items[(index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+          }}
+        >
+          <div>
+            {active}本目　{stations[station]}
+          </div>
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              role="menuitem"
+              tabIndex={-1}
+              disabled={action.disabled}
+              onClick={() => {
+                action.run();
+                closeMenu();
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       )}
       {import.meta.env.DEV && (
         <nav aria-label="試作の切り替え">

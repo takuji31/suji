@@ -91,3 +91,37 @@ export const InvalidMinutes = meta.story({
     await expect(field).toHaveValue("0:06");
   },
 });
+export const CellMenu = meta.story({
+  args: { variant: "D" },
+  play: async ({ canvas, userEvent }) => {
+    const open = async (name: RegExp) =>
+      userEvent.pointer({ keys: "[MouseRight]", target: canvas.getByRole("button", { name }) });
+    const item = (name: string) => canvas.getByRole("menuitem", { name });
+    await open(/^4本目 中央公園 /);
+    await expect(canvas.getByRole("menu", { name: "4本目 中央公園" })).toBeVisible();
+    await userEvent.click(item("ここで打ち切り"));
+    await expect(canvas.queryByRole("menu")).toBeNull();
+    await expect(canvas.getByRole("button", { name: /^4本目 中央公園 / })).toHaveTextContent(
+      "07:41終",
+    );
+    await open(/^4本目 桜川 /);
+    await userEvent.click(item("ここから始発"));
+    await expect(canvas.getByRole("button", { name: /^4本目 桜川 / })).toHaveTextContent("07:37始");
+    await open(/^4本目 中央公園 /);
+    await expect(item("ここから始発")).toBeDisabled();
+    await userEvent.click(item("パターンに戻す"));
+    await expect(canvas.getByRole("button", { name: /^4本目 港みらい / })).toHaveTextContent(
+      "08:03",
+    );
+    await open(/^3本目 水城 /);
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("menu")).toBeNull();
+    await open(/^4本目 中央公園 /);
+    await open(/^3本目 桜川 /);
+    await expect(canvas.getByRole("menu", { name: "3本目 桜川" })).toBeVisible();
+    await expect(item("パターンに戻す")).toBeEnabled();
+    await userEvent.click(canvas.getByRole("heading", { name: /時刻表/ }));
+    await expect(canvas.queryByRole("menu")).toBeNull();
+    await open(/^3本目 桜川 /);
+  },
+});

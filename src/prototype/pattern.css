@@ -276,3 +276,36 @@ body:has(.suji) {
   top: 40px;
   width: 245px;
 }
+.suji .cell-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 202px;
+  padding: 5px;
+  background: white;
+  color: #173245;
+  border: 1px solid #c4d2da;
+  border-radius: 10px;
+  box-shadow: 0 6px 24px #10233930;
+}
+.suji .cell-menu div {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #006960;
+}
+.suji .cell-menu button[role="menuitem"] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  padding: 9px 10px;
+}
+.suji .cell-menu button[role="menuitem"]:last-child {
+  border-top: 1px solid #d5dfe7;
+  border-radius: 0;
+}
+.suji .cell-menu button:focus-visible {
+  outline: 2px solid #006960;
+  outline-offset: -2px;
+}
